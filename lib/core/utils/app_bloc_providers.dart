@@ -1,0 +1,32 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../data/bloc/auth/auth_bloc.dart';
+import '../../data/bloc/auth/auth_event.dart';
+import '../../data/bloc/user/user_bloc.dart';
+import 'service_locator.dart';
+
+/// Unified BLoC Provider wrapper registering all application BLoCs via GetIt
+class AppBlocProviders extends StatelessWidget {
+  final Widget child;
+
+  const AppBlocProviders({
+    super.key,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<AuthBloc>.value(
+          value: sl<AuthBloc>()..add(const AuthSessionCheckRequested()),
+        ),
+        BlocProvider<UserBloc>.value(
+          value: sl<UserBloc>(),
+        ),
+      ],
+      child: child,
+    );
+  }
+}
