@@ -1,5 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/bloc/auth/auth_bloc.dart';
 import '../../data/bloc/user/user_bloc.dart';
@@ -13,7 +14,11 @@ Future<void> setupServiceLocator() async {
     return;
   }
 
-  // Core Storage & Network
+  // Pre-warm SharedPreferences at startup so Remember Me reads with zero lag
+  final sharedPreferences = await SharedPreferences.getInstance();
+  sl.registerSingleton<SharedPreferences>(sharedPreferences);
+
+  // Core Secure Storage & Network
   sl.registerLazySingleton<FlutterSecureStorage>(
     () => const FlutterSecureStorage(),
   );

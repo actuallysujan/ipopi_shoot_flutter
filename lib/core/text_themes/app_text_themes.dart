@@ -1,7 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
+import '../constants/app_sizes.dart';
 import 'app_fonts.dart';
+
+/// Smooth, jank-free scroll behavior applied globally across all platforms.
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    return const BouncingScrollPhysics(
+      parent: AlwaysScrollableScrollPhysics(),
+    );
+  }
+}
 
 /// Centralized typography & global theme configuration.
 /// Both [AppFonts.family] and the global [AppColors.white] background are
@@ -107,6 +120,7 @@ class AppTextThemes {
         fontFamily: AppFonts.family,
         scaffoldBackgroundColor: AppColors.white,
         canvasColor: AppColors.white,
+        splashFactory: InkSparkle.splashFactory,
         colorScheme: const ColorScheme.light(
           primary: AppColors.primaryYellow,
           onPrimary: AppColors.textPrimary,
@@ -123,15 +137,25 @@ class AppTextThemes {
           surfaceTintColor: AppColors.transparent,
           foregroundColor: AppColors.textPrimary,
           elevation: 0,
-          scrolledUnderElevation: 0.5,
+          scrolledUnderElevation: 0,
           centerTitle: false,
           titleTextStyle: titleLarge.copyWith(fontFamily: AppFonts.family),
+        ),
+        bottomSheetTheme: const BottomSheetThemeData(
+          backgroundColor: AppColors.white,
+          surfaceTintColor: AppColors.transparent,
+          modalBackgroundColor: AppColors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(AppSizes.size24),
+            ),
+          ),
         ),
         dialogTheme: DialogThemeData(
           backgroundColor: AppColors.white,
           surfaceTintColor: AppColors.transparent,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppSizes.borderRadius),
           ),
         ),
         popupMenuTheme: const PopupMenuThemeData(

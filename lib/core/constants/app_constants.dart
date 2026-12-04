@@ -5,8 +5,11 @@ class AppConstants {
   static const String appTagline =
       'Unified Production & Shoot Management Portal';
 
-  // Secure Storage Keys
+  // Auth & Remember-Me Storage Keys
   static const String accessTokenKey = 'access_token';
+  static const String rememberMeStatusKey = 'remember_me_status';
+  static const String rememberedUsernameKey = 'remembered_username';
+  static const String rememberedPasswordKey = 'remembered_password';
 }
 
 class AppRoles {

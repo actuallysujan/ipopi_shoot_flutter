@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get/get.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/routes/app_routes.dart';
 import '../../core/text_themes/app_fonts.dart';
+import '../../core/text_themes/app_text_field.dart';
 import '../../core/text_themes/app_text_themes.dart';
 import '../../core/utils/app_snackbar.dart';
+import '../../core/utils/service_locator.dart';
 import '../../core/utils/validators.dart';
 import '../../data/bloc/auth/auth_bloc.dart';
 import '../../data/bloc/auth/auth_event.dart';
@@ -27,14 +31,97 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
-  bool _obscurePassword = true;
   bool _rememberMe = false;
+
+  FlutterSecureStorage get _secureStorage =>
+      sl.isRegistered<FlutterSecureStorage>()
+          ? sl<FlutterSecureStorage>()
+          : const FlutterSecureStorage();
+
+  Future<SharedPreferences> _getPrefs() async {
+    if (sl.isRegistered<SharedPreferences>()) {
+      return sl<SharedPreferences>();
+    }
+    return SharedPreferences.getInstance();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedCredentials();
+  }
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  /// Loads and auto-fills credentials ONLY when `remember_me_status` is true.
+  Future<void> _loadSavedCredentials() async {
+    final prefs = await _getPrefs();
+    final rememberMe = prefs.getBool(AppConstants.rememberMeStatusKey) ?? false;
+
+    if (!rememberMe) {
+      return;
+    }
+
+    final savedEmail =
+        prefs.getString(AppConstants.rememberedUsernameKey) ?? '';
+    String savedPassword = '';
+    try {
+      savedPassword =
+          await _secureStorage.read(key: AppConstants.rememberedPasswordKey) ??
+              '';
+    } catch (_) {
+      savedPassword = '';
+    }
+
+    if (mounted) {
+      setState(() {
+        _rememberMe = true;
+        _emailController.text = savedEmail;
+        _passwordController.text = savedPassword;
+      });
+    }
+  }
+
+  /// Saves credentials when [_rememberMe] is checked, or clears them when unchecked.
+  Future<void> _saveOrClearCredentials() async {
+    final prefs = await _getPrefs();
+
+    if (_rememberMe) {
+      await prefs.setBool(AppConstants.rememberMeStatusKey, true);
+      await prefs.setString(
+        AppConstants.rememberedUsernameKey,
+        _emailController.text.trim(),
+      );
+      await _secureStorage.write(
+        key: AppConstants.rememberedPasswordKey,
+        value: _passwordController.text,
+      );
+    } else {
+      await _clearSavedCredentials(prefs);
+    }
+  }
+
+  Future<void> _clearSavedCredentials([SharedPreferences? existingPrefs]) async {
+    final prefs = existingPrefs ?? await _getPrefs();
+    await prefs.remove(AppConstants.rememberMeStatusKey);
+    await prefs.remove(AppConstants.rememberedUsernameKey);
+    try {
+      await _secureStorage.delete(key: AppConstants.rememberedPasswordKey);
+    } catch (_) {}
+  }
+
+  void _toggleRememberMe(bool value) {
+    setState(() {
+      _rememberMe = value;
+    });
+    if (!value) {
+      _clearSavedCredentials();
+    }
   }
 
   void _submitLogin() {
@@ -61,13 +148,14 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<AuthBloc, AuthState>(
-      listener: (context, state) {
+      listener: (context, state) async {
         if (state.status == AuthStatus.authenticated && state.user != null) {
+          await _saveOrClearCredentials();
           AppSnackbar.success(
             'Welcome back, ${state.user!.name} (${AppRoles.label(state.user!.role)})',
             title: 'Signed In',
           );
-          Get.offAllNamed(AppRoutes.dashboard);
+          Get.offAllNamed(AppRoutes.shell);
         } else if (state.status == AuthStatus.failure &&
             state.errorMessage != null) {
           AppSnackbar.error(state.errorMessage!, title: 'Login Failed');
@@ -108,7 +196,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             horizontal: AppSizes.size16,
                           ),
                           child: Text(
-                            'Enter your email and password to securely access your account and manage your services.',
+                            'Sign in to manage your shoots and schedule.',
                             textAlign: TextAlign.center,
                             style: AppTextThemes.bodyMedium.copyWith(
                               fontSize: 13.5,
@@ -118,110 +206,89 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         AppSizes.heightSpace32,
 
-                        // Pill Email Field
-                        _PillTextField(
+                        // Reusable Pill Email Field
+                        AppTextField(
                           controller: _emailController,
                           hintText: 'Email address',
-                          prefixIcon: Icons.email_rounded,
-                          keyboardType: TextInputType.emailAddress,
+                          fieldType: AppFieldType.email,
+                          borderRadius: AppSizes.borderRadiusPill,
+                          borderColor: AppColors.surfaceSubtle,
+                          enableShadow: true,
+                          contentPadding: AppPadding.symmetric(
+                            horizontal: AppSizes.size20,
+                            vertical: AppSizes.size18,
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.email_rounded,
+                            color: AppColors.textSecondary,
+                            size: AppSizes.size20,
+                          ),
                           textInputAction: TextInputAction.next,
                           enabled: !isSubmitting,
-                          validator: AppValidators.email,
                         ),
                         AppSizes.heightSpace16,
 
-                        // Pill Password Field
-                        _PillTextField(
+                        // Reusable Pill Password Field
+                        AppTextField(
                           controller: _passwordController,
                           hintText: 'Password',
-                          prefixIcon: Icons.lock_rounded,
-                          obscureText: _obscurePassword,
+                          fieldType: AppFieldType.password,
+                          borderRadius: AppSizes.borderRadiusPill,
+                          borderColor: AppColors.surfaceSubtle,
+                          enableShadow: true,
+                          contentPadding: AppPadding.symmetric(
+                            horizontal: AppSizes.size20,
+                            vertical: AppSizes.size18,
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.lock_rounded,
+                            color: AppColors.textSecondary,
+                            size: AppSizes.size20,
+                          ),
                           textInputAction: TextInputAction.done,
                           enabled: !isSubmitting,
                           validator: AppValidators.loginPassword,
                           onFieldSubmitted: (_) => _submitLogin(),
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscurePassword
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
-                              color: AppColors.textSecondary,
-                              size: AppSizes.size20,
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _obscurePassword = !_obscurePassword;
-                              });
-                            },
-                          ),
                         ),
                         AppSizes.heightSpace14,
 
-                        // Remember Me & Forgot Password Row
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  _rememberMe = !_rememberMe;
-                                });
-                              },
-                              child: Row(
-                                children: [
-                                  SizedBox(
-                                    width: AppSizes.size20,
-                                    height: AppSizes.size20,
-                                    child: Checkbox(
-                                      value: _rememberMe,
-                                      activeColor: AppColors.primaryYellow,
-                                      checkColor: AppColors.textPrimary,
-                                      side: const BorderSide(
-                                        color: AppColors.checkboxBorder,
-                                        width: AppSizes.borderWidthFocused,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          AppSizes.size4,
-                                        ),
-                                      ),
-                                      onChanged: (val) {
-                                        setState(() {
-                                          _rememberMe = val ?? false;
-                                        });
-                                      },
+                        // Remember Me Row
+                        GestureDetector(
+                          onTap: isSubmitting
+                              ? null
+                              : () => _toggleRememberMe(!_rememberMe),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                width: AppSizes.size20,
+                                height: AppSizes.size20,
+                                child: Checkbox(
+                                  value: _rememberMe,
+                                  activeColor: AppColors.primaryYellow,
+                                  checkColor: AppColors.textPrimary,
+                                  side: const BorderSide(
+                                    color: AppColors.checkboxBorder,
+                                    width: AppSizes.borderWidthFocused,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      AppSizes.size4,
                                     ),
                                   ),
-                                  AppSizes.widthSpace8,
-                                  const Text(
-                                    'Remember me',
-                                    style: AppTextThemes.labelMedium,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: isSubmitting
-                                  ? null
-                                  : () {
-                                      AppSnackbar.info(
-                                        'Contact your Super Admin to reset your password.',
-                                        title: 'Forgot Password',
-                                      );
-                                    },
-                              style: TextButton.styleFrom(
-                                padding: AppPadding.zero,
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: Text(
-                                'Forgot Password',
-                                style: AppTextThemes.labelMedium.copyWith(
-                                  fontWeight: AppFonts.bold,
+                                  onChanged: isSubmitting
+                                      ? null
+                                      : (val) =>
+                                          _toggleRememberMe(val ?? false),
                                 ),
                               ),
-                            ),
-                          ],
+                              AppSizes.widthSpace8,
+                              const Text(
+                                'Remember me',
+                                style: AppTextThemes.labelMedium,
+                              ),
+                            ],
+                          ),
                         ),
                         AppSizes.heightSpace28,
 
@@ -238,7 +305,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         AppSizes.heightSpace20,
 
-                        // Sign Up Prompt Row
+                        // Contact Admin Prompt Row
                         Wrap(
                           alignment: WrapAlignment.center,
                           crossAxisAlignment: WrapCrossAlignment.center,
@@ -257,7 +324,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 );
                               },
                               child: Text(
-                                'Sign Up here',
+                                'Contact Admin!',
                                 style: AppTextThemes.labelMedium.copyWith(
                                   fontWeight: AppFonts.bold,
                                   color: AppColors.primaryYellowText,
@@ -330,115 +397,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         );
       },
-    );
-  }
-}
-
-class _PillTextField extends StatelessWidget {
-  final TextEditingController controller;
-  final String hintText;
-  final IconData prefixIcon;
-  final bool obscureText;
-  final TextInputType? keyboardType;
-  final TextInputAction? textInputAction;
-  final bool enabled;
-  final String? Function(String?)? validator;
-  final Widget? suffixIcon;
-  final ValueChanged<String>? onFieldSubmitted;
-
-  const _PillTextField({
-    required this.controller,
-    required this.hintText,
-    required this.prefixIcon,
-    this.obscureText = false,
-    this.keyboardType,
-    this.textInputAction,
-    this.enabled = true,
-    this.validator,
-    this.suffixIcon,
-    this.onFieldSubmitted,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppSizes.borderRadiusPill),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.black.withValues(alpha: 0.03),
-            blurRadius: AppSizes.size14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: TextFormField(
-        controller: controller,
-        obscureText: obscureText,
-        keyboardType: keyboardType,
-        textInputAction: textInputAction,
-        enabled: enabled,
-        validator: validator,
-        onFieldSubmitted: onFieldSubmitted,
-        style: AppTextThemes.titleMedium.copyWith(fontSize: AppSizes.size14),
-        decoration: InputDecoration(
-          hintText: hintText,
-          hintStyle: AppTextThemes.bodyMedium.copyWith(
-            fontSize: AppSizes.size14,
-            color: AppColors.textMuted,
-          ),
-          filled: true,
-          fillColor: AppColors.fieldFill,
-          contentPadding: AppPadding.symmetric(
-            horizontal: AppSizes.size20,
-            vertical: AppSizes.size18,
-          ),
-          prefixIcon: Padding(
-            padding: AppPadding.only(
-              left: AppSizes.size18,
-              right: AppSizes.size12,
-            ),
-            child: Icon(
-              prefixIcon,
-              color: AppColors.textSecondary,
-              size: AppSizes.size20,
-            ),
-          ),
-          prefixIconConstraints: const BoxConstraints(minWidth: 48),
-          suffixIcon: suffixIcon != null
-              ? Padding(
-                  padding: AppPadding.only(right: AppSizes.size8),
-                  child: suffixIcon,
-                )
-              : null,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppSizes.borderRadiusPill),
-            borderSide: const BorderSide(color: AppColors.surfaceSubtle),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppSizes.borderRadiusPill),
-            borderSide: const BorderSide(color: AppColors.surfaceSubtle),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppSizes.borderRadiusPill),
-            borderSide: const BorderSide(
-              color: AppColors.primaryYellowBorder,
-              width: AppSizes.borderWidthFocused,
-            ),
-          ),
-          errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppSizes.borderRadiusPill),
-            borderSide: const BorderSide(color: AppColors.error),
-          ),
-          focusedErrorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppSizes.borderRadiusPill),
-            borderSide: const BorderSide(
-              color: AppColors.error,
-              width: AppSizes.borderWidthFocused,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

@@ -16,7 +16,7 @@ class SplashScreen extends StatelessWidget {
 
   void _routeForState(AuthState state) {
     if (state.status == AuthStatus.authenticated && state.user != null) {
-      Get.offAllNamed(AppRoutes.dashboard);
+      Get.offAllNamed(AppRoutes.shell);
     } else if (state.status == AuthStatus.unauthenticated ||
         state.status == AuthStatus.failure) {
       Get.offAllNamed(AppRoutes.login);
