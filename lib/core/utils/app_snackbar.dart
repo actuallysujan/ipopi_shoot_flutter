@@ -41,6 +41,9 @@ class AppSnackbar {
     required Color backgroundColor,
     required IconData icon,
   }) {
+    if (Get.key.currentState == null) {
+      return;
+    }
     if (Get.isSnackbarOpen) {
       Get.closeCurrentSnackbar();
     }
@@ -49,11 +52,11 @@ class AppSnackbar {
       message,
       titleText: Text(
         title,
-        style: AppTextThemes.titleMedium.copyWith(color: AppColors.white),
+        style: AppTextThemes.white15Medium,
       ),
       messageText: Text(
         message,
-        style: AppTextThemes.bodyMedium.copyWith(color: AppColors.white),
+        style: AppTextThemes.white14Regular,
       ),
       snackPosition: SnackPosition.TOP,
       backgroundColor: backgroundColor,
@@ -61,7 +64,7 @@ class AppSnackbar {
       icon: Icon(icon, color: AppColors.white),
       margin: AppPadding.all(),
       borderRadius: AppSizes.borderRadiusMd,
-      duration: const Duration(seconds: 3),
+      duration: const Duration(seconds: 4),
     );
   }
 }

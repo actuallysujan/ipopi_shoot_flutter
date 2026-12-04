@@ -15,7 +15,6 @@ import '../../../data/models/user_model.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_surface_card.dart';
 import '../../widgets/role_badge.dart';
-import '../../widgets/status_pill.dart';
 import '../widgets/create_user_sheet.dart';
 
 class HomeTab extends StatelessWidget {
@@ -28,15 +27,9 @@ class HomeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocSelector<AuthBloc, AuthState, (UserModel?, bool)>(
-      selector: (state) => (
-        state.user,
-        state.healthStatus?.isHealthy == true,
-      ),
-      builder: (context, authTuple) {
-        final user = authTuple.$1;
-        final isHealthy = authTuple.$2;
-
+    return BlocSelector<AuthBloc, AuthState, UserModel?>(
+      selector: (state) => state.user,
+      builder: (context, user) {
         if (user == null) {
           return AppSizes.shrink;
         }
@@ -78,38 +71,22 @@ class HomeTab extends StatelessWidget {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               RoleBadge(role: user.role),
-                              StatusPill(
-                                label: isHealthy
-                                    ? 'API Online'
-                                    : 'Tap to Check API',
-                                color: isHealthy
-                                    ? AppColors.success
-                                    : AppColors.primaryYellowText,
-                                backgroundColor: isHealthy
-                                    ? AppColors.successLight
-                                    : AppColors.primaryYellowLight,
-                                onTap: () {
-                                  context
-                                      .read<AuthBloc>()
-                                      .add(const AuthServerHealthRequested());
-                                },
-                              ),
                             ],
                           ),
                           AppSizes.heightSpace16,
                           Text(
                             'Welcome, ${user.name}',
-                            style: AppTextThemes.headlineLarge,
+                            style: AppTextThemes.primary20Bold,
                           ),
                           AppSizes.heightSpace4,
                           Text(
                             AppRoles.subtitle(user.role),
-                            style: AppTextThemes.bodyMedium,
+                            style: AppTextThemes.muted12Regular,
                           ),
                         ],
                       ),
                     ),
-                    AppSizes.heightSpace20,
+                    AppSizes.heightSpace12,
 
                     // 2. Role-Aware Overview Metrics
                     if (canManageUsers)
@@ -162,7 +139,7 @@ class HomeTab extends StatelessWidget {
                                   ],
                                 ],
                               ),
-                              AppSizes.heightSpace20,
+                              AppSizes.heightSpace12,
 
                               // Quick Actions Card
                               AppSurfaceCard(
@@ -171,12 +148,12 @@ class HomeTab extends StatelessWidget {
                                   children: [
                                     const Text(
                                       'Quick Actions',
-                                      style: AppTextThemes.titleLarge,
+                                      style: AppTextThemes.primary16Bold,
                                     ),
                                     AppSizes.heightSpace4,
                                     const Text(
                                       'Jump directly into team setup or shoot scheduling.',
-                                      style: AppTextThemes.bodySmall,
+                                      style: AppTextThemes.muted12Regular,
                                     ),
                                     AppSizes.heightSpace16,
                                     Row(
@@ -274,14 +251,14 @@ class HomeTab extends StatelessWidget {
                           children: [
                             const Text(
                               'Your Crew Assignment',
-                              style: AppTextThemes.titleLarge,
+                              style: AppTextThemes.primary16Bold,
                             ),
                             AppSizes.heightSpace8,
                             Text(
                               user.teamLeader != null
                                   ? 'Reporting to Team Leader: ${user.teamLeader!.name} (${user.teamLeader!.email})'
                                   : 'You are active in the shoot crew pool.',
-                              style: AppTextThemes.bodyMedium,
+                              style: AppTextThemes.secondary14Regular,
                             ),
                             AppSizes.heightSpace16,
                             AppButton(
@@ -341,13 +318,13 @@ class _MetricTile extends StatelessWidget {
             ),
           ),
           AppSizes.heightSpace12,
-          Text(value, style: AppTextThemes.headlineMedium),
+          Text(value, style: AppTextThemes.primary20Bold),
           AppSizes.heightSpace2,
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppTextThemes.bodySmall,
+            style: AppTextThemes.muted12Regular,
           ),
         ],
       ),

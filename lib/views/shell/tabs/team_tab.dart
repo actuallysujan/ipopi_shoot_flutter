@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_sizes.dart';
@@ -18,9 +17,6 @@ import '../../widgets/app_surface_card.dart';
 import '../../widgets/role_badge.dart';
 import '../../widgets/status_pill.dart';
 import '../widgets/create_user_sheet.dart';
-
-/// High-performance Team & Users tab using `CustomScrollView` + `SliverList.separated`
-/// (eliminates O(N) `shrinkWrap: true` layout jank for silky 120fps scrolling).
 class TeamTab extends StatefulWidget {
   const TeamTab({super.key});
 
@@ -81,7 +77,8 @@ class _TeamTabState extends State<TeamTab> {
           return AppSizes.shrink;
         }
 
-        final canManageUsers = currentUser.role == AppRoles.superAdmin ||
+        final canManageUsers =
+            currentUser.role == AppRoles.superAdmin ||
             currentUser.role == AppRoles.teamLeader;
 
         if (!canManageUsers) {
@@ -101,11 +98,11 @@ class _TeamTabState extends State<TeamTab> {
               backgroundColor: AppColors.primaryYellow,
               onRefresh: () async {
                 context.read<UserBloc>().add(
-                      UsersFetchRequested(
-                        role: state.selectedRoleFilter,
-                        isActive: state.selectedActiveFilter,
-                      ),
-                    );
+                  UsersFetchRequested(
+                    role: state.selectedRoleFilter,
+                    isActive: state.selectedActiveFilter,
+                  ),
+                );
               },
               child: ValueListenableBuilder<String>(
                 valueListenable: _queryNotifier,
@@ -141,19 +138,20 @@ class _TeamTabState extends State<TeamTab> {
                                       backgroundColor: AppColors.white,
                                       borderColor: AppColors.border,
                                       borderRadius: AppSizes.borderRadiusPill,
-                                      isLoading: state.isSubmitting,
                                       icon: const Icon(
                                         Icons.person_add_alt_1_outlined,
                                         size: AppSizes.size18,
                                         color: AppColors.textPrimary,
                                       ),
                                       label: 'Add Leader',
-                                      onPressed: () => CreateUserSheet.show(
-                                        context,
-                                        isCreatingLeader: true,
-                                        currentUserRole: currentUser.role,
-                                        availableLeaders: activeLeaders,
-                                      ),
+                                      onPressed: state.isSubmitting
+                                          ? null
+                                          : () => CreateUserSheet.show(
+                                              context,
+                                              isCreatingLeader: true,
+                                              currentUserRole: currentUser.role,
+                                              availableLeaders: activeLeaders,
+                                            ),
                                     ),
                                   ),
                                   AppSizes.widthSpace10,
@@ -162,19 +160,20 @@ class _TeamTabState extends State<TeamTab> {
                                   child: AppButton(
                                     height: AppSizes.buttonHeightSm,
                                     borderRadius: AppSizes.borderRadiusPill,
-                                    isLoading: state.isSubmitting,
                                     icon: const Icon(
                                       Icons.group_add_outlined,
                                       size: AppSizes.size18,
                                       color: AppColors.textPrimary,
                                     ),
                                     label: 'Add Member',
-                                    onPressed: () => CreateUserSheet.show(
-                                      context,
-                                      isCreatingLeader: false,
-                                      currentUserRole: currentUser.role,
-                                      availableLeaders: activeLeaders,
-                                    ),
+                                    onPressed: state.isSubmitting
+                                        ? null
+                                        : () => CreateUserSheet.show(
+                                            context,
+                                            isCreatingLeader: false,
+                                            currentUserRole: currentUser.role,
+                                            availableLeaders: activeLeaders,
+                                          ),
                                   ),
                                 ),
                               ],
@@ -207,37 +206,36 @@ class _TeamTabState extends State<TeamTab> {
                                       selected:
                                           state.selectedRoleFilter == null,
                                       onTap: () => context.read<UserBloc>().add(
-                                            UsersFetchRequested(
-                                              isActive:
-                                                  state.selectedActiveFilter,
-                                            ),
-                                          ),
+                                        UsersFetchRequested(
+                                          isActive: state.selectedActiveFilter,
+                                        ),
+                                      ),
                                     ),
                                     AppSizes.widthSpace8,
                                     _FilterPill(
                                       label: 'Leaders',
-                                      selected: state.selectedRoleFilter ==
+                                      selected:
+                                          state.selectedRoleFilter ==
                                           AppRoles.teamLeader,
                                       onTap: () => context.read<UserBloc>().add(
-                                            UsersFetchRequested(
-                                              role: AppRoles.teamLeader,
-                                              isActive:
-                                                  state.selectedActiveFilter,
-                                            ),
-                                          ),
+                                        UsersFetchRequested(
+                                          role: AppRoles.teamLeader,
+                                          isActive: state.selectedActiveFilter,
+                                        ),
+                                      ),
                                     ),
                                     AppSizes.widthSpace8,
                                     _FilterPill(
                                       label: 'Members',
-                                      selected: state.selectedRoleFilter ==
+                                      selected:
+                                          state.selectedRoleFilter ==
                                           AppRoles.teamMember,
                                       onTap: () => context.read<UserBloc>().add(
-                                            UsersFetchRequested(
-                                              role: AppRoles.teamMember,
-                                              isActive:
-                                                  state.selectedActiveFilter,
-                                            ),
-                                          ),
+                                        UsersFetchRequested(
+                                          role: AppRoles.teamMember,
+                                          isActive: state.selectedActiveFilter,
+                                        ),
+                                      ),
                                     ),
                                     AppSizes.widthSpace8,
                                   ],
@@ -246,15 +244,14 @@ class _TeamTabState extends State<TeamTab> {
                                     selected:
                                         state.selectedActiveFilter == true,
                                     onTap: () => context.read<UserBloc>().add(
-                                          UsersFetchRequested(
-                                            role: state.selectedRoleFilter,
-                                            isActive:
-                                                state.selectedActiveFilter ==
-                                                        true
-                                                    ? null
-                                                    : true,
-                                          ),
-                                        ),
+                                      UsersFetchRequested(
+                                        role: state.selectedRoleFilter,
+                                        isActive:
+                                            state.selectedActiveFilter == true
+                                            ? null
+                                            : true,
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -285,7 +282,7 @@ class _TeamTabState extends State<TeamTab> {
                                   AppSizes.heightSpace10,
                                   Text(
                                     'No matching team members found.',
-                                    style: AppTextThemes.bodyMedium,
+                                    style: AppTextThemes.secondary14Regular,
                                   ),
                                 ],
                               ),
@@ -353,9 +350,9 @@ class _FilterPill extends StatelessWidget {
       side: BorderSide(
         color: selected ? AppColors.primaryYellow : AppColors.border,
       ),
-      labelStyle: AppTextThemes.labelMedium.copyWith(
-        color: selected ? AppColors.textPrimary : AppColors.textSecondary,
-      ),
+      labelStyle: selected
+          ? AppTextThemes.primary13Medium
+          : AppTextThemes.secondary13Medium,
       onSelected: (_) => onTap(),
     );
   }
@@ -387,7 +384,7 @@ class _UserTileCard extends StatelessWidget {
             foregroundColor: AppColors.textPrimary,
             child: Text(
               item.name.isNotEmpty ? item.name[0].toUpperCase() : '?',
-              style: AppTextThemes.titleMedium,
+              style: AppTextThemes.primary15Medium,
             ),
           ),
           AppSizes.widthSpace12,
@@ -400,7 +397,7 @@ class _UserTileCard extends StatelessWidget {
                   runSpacing: AppSizes.size6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(item.name, style: AppTextThemes.titleMedium),
+                    Text(item.name, style: AppTextThemes.primary15Medium),
                     RoleBadge(role: item.role, compact: true),
                     StatusPill.active(item.isActive),
                   ],
@@ -408,15 +405,13 @@ class _UserTileCard extends StatelessWidget {
                 AppSizes.heightSpace4,
                 Text(
                   item.email,
-                  style: AppTextThemes.bodySmall.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+                  style: AppTextThemes.secondary12Regular,
                 ),
                 if (item.teamLeader != null) ...[
                   AppSizes.heightSpace2,
                   Text(
                     'Leader: ${item.teamLeader!.name}',
-                    style: AppTextThemes.bodySmall,
+                    style: AppTextThemes.muted12Regular,
                   ),
                 ],
               ],
@@ -455,7 +450,10 @@ class _UserTileCard extends StatelessWidget {
                                 color: AppColors.warning,
                               ),
                               AppSizes.widthSpace8,
-                              Text('Deactivate Account'),
+                              Text(
+                                'Deactivate Account',
+                                style: AppTextThemes.primary13Medium,
+                              ),
                             ],
                           ),
                         )
@@ -470,7 +468,10 @@ class _UserTileCard extends StatelessWidget {
                                 color: AppColors.success,
                               ),
                               AppSizes.widthSpace8,
-                              Text('Activate Account'),
+                              Text(
+                                'Activate Account',
+                                style: AppTextThemes.primary13Medium,
+                              ),
                             ],
                           ),
                         ),
@@ -484,7 +485,10 @@ class _UserTileCard extends StatelessWidget {
                               color: AppColors.error,
                             ),
                             AppSizes.widthSpace8,
-                            Text('Delete Permanently'),
+                            Text(
+                              'Delete Permanently',
+                              style: AppTextThemes.primary13Medium,
+                            ),
                           ],
                         ),
                       ),
@@ -515,12 +519,12 @@ class _TeamMemberAssignedView extends StatelessWidget {
                   children: [
                     const Text(
                       'My Shoot Team',
-                      style: AppTextThemes.headlineMedium,
+                      style: AppTextThemes.primary20Bold,
                     ),
                     AppSizes.heightSpace8,
                     const Text(
                       'Details of your reporting Team Leader from ipopi-shoot.',
-                      style: AppTextThemes.bodyMedium,
+                      style: AppTextThemes.secondary14Regular,
                     ),
                     AppSizes.heightSpace18,
                     Container(
@@ -548,20 +552,18 @@ class _TeamMemberAssignedView extends StatelessWidget {
                                     children: [
                                       Text(
                                         user.teamLeader!.name,
-                                        style: AppTextThemes.titleMedium,
+                                        style: AppTextThemes.primary15Medium,
                                       ),
                                       AppSizes.heightSpace2,
                                       Text(
                                         user.teamLeader!.email,
-                                        style: AppTextThemes.bodySmall.copyWith(
-                                          color: AppColors.textSecondary,
-                                        ),
+                                        style: AppTextThemes.secondary12Regular,
                                       ),
                                     ],
                                   )
                                 : const Text(
                                     'No specific Team Leader assigned yet.',
-                                    style: AppTextThemes.bodyMedium,
+                                    style: AppTextThemes.secondary14Regular,
                                   ),
                           ),
                         ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../constants/app_colors.dart';
 import '../constants/app_sizes.dart';
@@ -17,12 +18,21 @@ class AppScrollBehavior extends MaterialScrollBehavior {
 }
 
 /// Centralized typography & global theme configuration.
-/// Both [AppFonts.family] and the global [AppColors.white] background are
-/// configured once here in [lightTheme] so screens never set them manually.
+///
+/// Naming convention: `<color><fontSize><Weight>`
+/// Examples:
+/// - `AppTextThemes.primary16Bold`   -> `AppColors.textPrimary`, 16px, Bold (700)
+/// - `AppTextThemes.primary14Medium` -> `AppColors.textPrimary`, 14px, Medium (500)
+/// - `AppTextThemes.secondary14Regular` -> `AppColors.textSecondary`, 14px, Regular (400)
+/// - `AppTextThemes.muted12Regular`  -> `AppColors.textMuted`, 12px, Regular (400)
 class AppTextThemes {
   AppTextThemes._();
 
-  static const TextStyle displayLarge = TextStyle(
+  // ---------------------------------------------------------------------------
+  // Primary Text Styles (AppColors.textPrimary)
+  // ---------------------------------------------------------------------------
+
+  static const TextStyle primary32Bold = TextStyle(
     fontSize: 32,
     fontWeight: AppFonts.bold,
     letterSpacing: -0.6,
@@ -30,7 +40,15 @@ class AppTextThemes {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle headlineLarge = TextStyle(
+  static const TextStyle primary30Bold = TextStyle(
+    fontSize: 30,
+    fontWeight: AppFonts.bold,
+    letterSpacing: -0.5,
+    height: 1.2,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle primary28Bold = TextStyle(
     fontSize: 28,
     fontWeight: AppFonts.bold,
     letterSpacing: -0.5,
@@ -38,7 +56,15 @@ class AppTextThemes {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle headlineMedium = TextStyle(
+  static const TextStyle primary24Bold = TextStyle(
+    fontSize: 24,
+    fontWeight: AppFonts.bold,
+    letterSpacing: -0.4,
+    height: 1.25,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle primary20Bold = TextStyle(
     fontSize: 20,
     fontWeight: AppFonts.bold,
     letterSpacing: -0.3,
@@ -46,73 +72,246 @@ class AppTextThemes {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle titleLarge = TextStyle(
+  static const TextStyle primary18Bold = TextStyle(
     fontSize: 18,
     fontWeight: AppFonts.bold,
     height: 1.35,
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle titleMedium = TextStyle(
-    fontSize: 15,
+  static const TextStyle primary16Bold = TextStyle(
+    fontSize: 16,
+    fontWeight: AppFonts.bold,
+    height: 1.35,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle primary16Medium = TextStyle(
+    fontSize: 16,
     fontWeight: AppFonts.medium,
     height: 1.4,
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle bodyLarge = TextStyle(
-    fontSize: 15,
-    fontWeight: AppFonts.regular,
-    height: 1.5,
-    color: AppColors.textPrimary,
-  );
-
-  static const TextStyle bodyMedium = TextStyle(
-    fontSize: 14,
-    fontWeight: AppFonts.regular,
-    height: 1.5,
-    color: AppColors.textSecondary,
-  );
-
-  static const TextStyle bodySmall = TextStyle(
-    fontSize: 12,
-    fontWeight: AppFonts.regular,
-    height: 1.4,
-    color: AppColors.textMuted,
-  );
-
-  static const TextStyle labelLarge = TextStyle(
+  static const TextStyle primary15Bold = TextStyle(
     fontSize: 15,
     fontWeight: AppFonts.bold,
     letterSpacing: 0.2,
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle labelMedium = TextStyle(
+  static const TextStyle primary15Medium = TextStyle(
+    fontSize: 15,
+    fontWeight: AppFonts.medium,
+    height: 1.4,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle primary15Regular = TextStyle(
+    fontSize: 15,
+    fontWeight: AppFonts.regular,
+    height: 1.5,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle primary14Bold = TextStyle(
+    fontSize: 14,
+    fontWeight: AppFonts.bold,
+    height: 1.4,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle primary14Medium = TextStyle(
+    fontSize: 14,
+    fontWeight: AppFonts.medium,
+    height: 1.4,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle primary14Regular = TextStyle(
+    fontSize: 14,
+    fontWeight: AppFonts.regular,
+    height: 1.5,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle primary13Bold = TextStyle(
+    fontSize: 13,
+    fontWeight: AppFonts.bold,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle primary13Medium = TextStyle(
     fontSize: 13,
     fontWeight: AppFonts.medium,
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle labelSmall = TextStyle(
+  static const TextStyle primary12Bold = TextStyle(
+    fontSize: 12,
+    fontWeight: AppFonts.bold,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle primary12Medium = TextStyle(
+    fontSize: 12,
+    fontWeight: AppFonts.medium,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle primary12Regular = TextStyle(
+    fontSize: 12,
+    fontWeight: AppFonts.regular,
+    height: 1.4,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle primary11Bold = TextStyle(
+    fontSize: 11,
+    fontWeight: AppFonts.bold,
+    letterSpacing: 0.3,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle primary11Medium = TextStyle(
+    fontSize: 11,
+    fontWeight: AppFonts.medium,
+    letterSpacing: 0.3,
+    color: AppColors.textPrimary,
+  );
+
+  // ---------------------------------------------------------------------------
+  // Secondary Text Styles (AppColors.textSecondary)
+  // ---------------------------------------------------------------------------
+
+  static const TextStyle secondary16Regular = TextStyle(
+    fontSize: 16,
+    fontWeight: AppFonts.regular,
+    height: 1.5,
+    color: AppColors.textSecondary,
+  );
+
+  static const TextStyle secondary14Medium = TextStyle(
+    fontSize: 14,
+    fontWeight: AppFonts.medium,
+    height: 1.4,
+    color: AppColors.textSecondary,
+  );
+
+  static const TextStyle secondary14Regular = TextStyle(
+    fontSize: 14,
+    fontWeight: AppFonts.regular,
+    height: 1.5,
+    color: AppColors.textSecondary,
+  );
+
+  static const TextStyle secondary13Medium = TextStyle(
+    fontSize: 13,
+    fontWeight: AppFonts.medium,
+    color: AppColors.textSecondary,
+  );
+
+  static const TextStyle secondary13Regular = TextStyle(
+    fontSize: 13,
+    fontWeight: AppFonts.regular,
+    height: 1.45,
+    color: AppColors.textSecondary,
+  );
+
+  static const TextStyle secondary12Medium = TextStyle(
+    fontSize: 12,
+    fontWeight: AppFonts.medium,
+    color: AppColors.textSecondary,
+  );
+
+  static const TextStyle secondary12Regular = TextStyle(
+    fontSize: 12,
+    fontWeight: AppFonts.regular,
+    height: 1.4,
+    color: AppColors.textSecondary,
+  );
+
+  static const TextStyle secondary11Medium = TextStyle(
     fontSize: 11,
     fontWeight: AppFonts.medium,
     letterSpacing: 0.3,
     color: AppColors.textSecondary,
   );
 
+  static const TextStyle secondary11Regular = TextStyle(
+    fontSize: 11,
+    fontWeight: AppFonts.regular,
+    color: AppColors.textSecondary,
+  );
+
+  // ---------------------------------------------------------------------------
+  // Muted / Hint Text Styles (AppColors.textMuted)
+  // ---------------------------------------------------------------------------
+
+  static const TextStyle muted14Regular = TextStyle(
+    fontSize: 14,
+    fontWeight: AppFonts.regular,
+    color: AppColors.textMuted,
+  );
+
+  static const TextStyle muted12Regular = TextStyle(
+    fontSize: 12,
+    fontWeight: AppFonts.regular,
+    height: 1.4,
+    color: AppColors.textMuted,
+  );
+
+  static const TextStyle muted11Regular = TextStyle(
+    fontSize: 11,
+    fontWeight: AppFonts.regular,
+    color: AppColors.textMuted,
+  );
+
+  // ---------------------------------------------------------------------------
+  // White / Brand / Semantic Text Styles
+  // ---------------------------------------------------------------------------
+
+  static const TextStyle white15Medium = TextStyle(
+    fontSize: 15,
+    fontWeight: AppFonts.medium,
+    color: AppColors.white,
+  );
+
+  static const TextStyle white14Regular = TextStyle(
+    fontSize: 14,
+    fontWeight: AppFonts.regular,
+    height: 1.4,
+    color: AppColors.white,
+  );
+
+  static const TextStyle yellow13Bold = TextStyle(
+    fontSize: 13,
+    fontWeight: AppFonts.bold,
+    color: AppColors.primaryYellowText,
+  );
+
+  static const TextStyle error13Bold = TextStyle(
+    fontSize: 13,
+    fontWeight: AppFonts.bold,
+    color: AppColors.error,
+  );
+
+  // ---------------------------------------------------------------------------
+  // Material Theme Mapping
+  // ---------------------------------------------------------------------------
+
   static TextTheme get textTheme => const TextTheme(
-        displayLarge: displayLarge,
-        headlineLarge: headlineLarge,
-        headlineMedium: headlineMedium,
-        titleLarge: titleLarge,
-        titleMedium: titleMedium,
-        bodyLarge: bodyLarge,
-        bodyMedium: bodyMedium,
-        bodySmall: bodySmall,
-        labelLarge: labelLarge,
-        labelMedium: labelMedium,
-        labelSmall: labelSmall,
+        displayLarge: primary32Bold,
+        headlineLarge: primary28Bold,
+        headlineMedium: primary20Bold,
+        titleLarge: primary16Bold,
+        titleMedium: primary15Medium,
+        bodyLarge: primary15Regular,
+        bodyMedium: secondary14Regular,
+        bodySmall: muted12Regular,
+        labelLarge: primary15Bold,
+        labelMedium: primary13Medium,
+        labelSmall: secondary11Medium,
       ).apply(fontFamily: AppFonts.family);
 
   static ThemeData get lightTheme => ThemeData(
@@ -133,13 +332,16 @@ class AppTextThemes {
         ),
         textTheme: textTheme,
         appBarTheme: AppBarTheme(
-          backgroundColor: AppColors.white,
+          backgroundColor: AppColors.primaryYellow,
           surfaceTintColor: AppColors.transparent,
           foregroundColor: AppColors.textPrimary,
+          iconTheme: const IconThemeData(color: AppColors.textPrimary),
+          actionsIconTheme: const IconThemeData(color: AppColors.textPrimary),
+          systemOverlayStyle: SystemUiOverlayStyle.dark,
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: false,
-          titleTextStyle: titleLarge.copyWith(fontFamily: AppFonts.family),
+          titleTextStyle: primary16Bold.copyWith(fontFamily: AppFonts.family),
         ),
         bottomSheetTheme: const BottomSheetThemeData(
           backgroundColor: AppColors.white,

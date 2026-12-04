@@ -6,13 +6,17 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/text_themes/app_text_field.dart';
 import '../../../core/text_themes/app_text_themes.dart';
+import '../../../core/utils/app_snackbar.dart';
 import '../../../core/utils/validators.dart';
 import '../../../data/bloc/user/user_bloc.dart';
 import '../../../data/bloc/user/user_event.dart';
+import '../../../data/bloc/user/user_state.dart';
 import '../../../data/models/user_model.dart';
 import '../../widgets/app_button.dart';
 
 /// Smooth, keyboard-aware modal bottom sheet for creating Team Leaders & Members.
+/// Shows `"Creating..."` loading state inside [AppButton], then closes the sheet
+/// and displays the confirmation snackbar upon completion.
 class CreateUserSheet extends StatefulWidget {
   final bool isCreatingLeader;
   final String currentUserRole;
@@ -30,17 +34,25 @@ class CreateUserSheet extends StatefulWidget {
     required bool isCreatingLeader,
     required String currentUserRole,
     required List<UserModel> availableLeaders,
-  }) {
-    return showModalBottomSheet<void>(
+  }) async {
+    final userBloc = context.read<UserBloc>();
+    final successMessage = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => CreateUserSheet(
-        isCreatingLeader: isCreatingLeader,
-        currentUserRole: currentUserRole,
-        availableLeaders: availableLeaders,
+      builder: (_) => BlocProvider<UserBloc>.value(
+        value: userBloc,
+        child: CreateUserSheet(
+          isCreatingLeader: isCreatingLeader,
+          currentUserRole: currentUserRole,
+          availableLeaders: availableLeaders,
+        ),
       ),
     );
+
+    if (successMessage != null && successMessage.isNotEmpty) {
+      AppSnackbar.success(successMessage);
+    }
   }
 
   @override
@@ -57,6 +69,7 @@ class _CreateUserSheetState extends State<CreateUserSheet> {
   final TextEditingController _phoneCtrl = TextEditingController();
 
   String? _selectedLeaderId = _unassignedKey;
+  bool _hasSubmitted = false;
 
   @override
   void dispose() {
@@ -73,6 +86,7 @@ class _CreateUserSheetState extends State<CreateUserSheet> {
       return;
     }
 
+    _hasSubmitted = true;
     final userBloc = context.read<UserBloc>();
     if (widget.isCreatingLeader) {
       userBloc.add(
@@ -98,8 +112,6 @@ class _CreateUserSheetState extends State<CreateUserSheet> {
         ),
       );
     }
-
-    Navigator.of(context).pop();
   }
 
   @override
@@ -111,148 +123,177 @@ class _CreateUserSheetState extends State<CreateUserSheet> {
         leader.id: '${leader.name} (${leader.email})',
     };
 
-    return SingleChildScrollView(
-      padding: AppPadding.bottomInset(
-        bottomInset,
-        h: AppSizes.size24,
-        top: AppSizes.size16,
-        extraBottom: AppSizes.size24,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Drag Handle
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: AppSizes.size4,
-                    decoration: BoxDecoration(
-                      color: AppColors.border,
-                      borderRadius: BorderRadius.circular(AppSizes.size4),
-                    ),
-                  ),
-                ),
-                AppSizes.heightSpace20,
+    return BlocConsumer<UserBloc, UserState>(
+      listenWhen: (prev, curr) =>
+          _hasSubmitted && prev.isSubmitting && !curr.isSubmitting,
+      listener: (context, state) {
+        _hasSubmitted = false;
+        if (state.successMessage != null && state.errorMessage == null) {
+          Navigator.of(context).pop(state.successMessage);
+        } else if (state.errorMessage != null) {
+          AppSnackbar.error(state.errorMessage!);
+        }
+      },
+      builder: (context, state) {
+        final isSubmitting = state.isSubmitting;
 
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      widget.isCreatingLeader
-                          ? 'Add Team Leader'
-                          : 'Add Team Member',
-                      style: AppTextThemes.headlineMedium,
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        color: AppColors.textSecondary,
+        return PopScope(
+          canPop: !isSubmitting,
+          child: SingleChildScrollView(
+            padding: AppPadding.bottomInset(
+              bottomInset,
+              h: AppSizes.size24,
+              top: AppSizes.size16,
+              extraBottom: AppSizes.size24,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Drag Handle
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: AppSizes.size4,
+                          decoration: BoxDecoration(
+                            color: AppColors.border,
+                            borderRadius: BorderRadius.circular(AppSizes.size4),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                AppSizes.heightSpace16,
+                      AppSizes.heightSpace20,
 
-                AppTextField(
-                  label: 'Full Name',
-                  hintText: 'e.g. Rahul Sharma',
-                  controller: _nameCtrl,
-                  isRequired: true,
-                  prefixIcon: const Icon(
-                    Icons.person_outline_rounded,
-                    color: AppColors.textSecondary,
-                    size: AppSizes.size20,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            widget.isCreatingLeader
+                                ? 'Add Team Leader'
+                                : 'Add Team Member',
+                            style: AppTextThemes.primary20Bold,
+                          ),
+                          IconButton(
+                            onPressed: isSubmitting
+                                ? null
+                                : () => Navigator.of(context).pop(),
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      AppSizes.heightSpace16,
+
+                      AppTextField(
+                        label: 'Full Name',
+                        hintText: 'e.g. Rahul Sharma',
+                        controller: _nameCtrl,
+                        isRequired: true,
+                        enabled: !isSubmitting,
+                        prefixIcon: const Icon(
+                          Icons.person_outline_rounded,
+                          color: AppColors.textSecondary,
+                          size: AppSizes.size20,
+                        ),
+                        validator: AppValidators.name,
+                      ),
+                      AppSizes.heightSpace14,
+
+                      AppTextField(
+                        label: 'Email Address',
+                        hintText: 'e.g. rahul@ipopi.com',
+                        controller: _emailCtrl,
+                        fieldType: AppFieldType.email,
+                        isRequired: true,
+                        enabled: !isSubmitting,
+                        prefixIcon: const Icon(
+                          Icons.mail_outline_rounded,
+                          color: AppColors.textSecondary,
+                          size: AppSizes.size20,
+                        ),
+                      ),
+                      AppSizes.heightSpace14,
+
+                      AppTextField(
+                        label: 'Temporary Password',
+                        hintText: 'Minimum 6 characters',
+                        controller: _passwordCtrl,
+                        fieldType: AppFieldType.password,
+                        isRequired: true,
+                        enabled: !isSubmitting,
+                        prefixIcon: const Icon(
+                          Icons.lock_outline_rounded,
+                          color: AppColors.textSecondary,
+                          size: AppSizes.size20,
+                        ),
+                        validator: AppValidators.createPassword,
+                      ),
+                      AppSizes.heightSpace14,
+
+                      AppTextField(
+                        label: 'Phone Number',
+                        hintText: 'e.g. 9876543210',
+                        controller: _phoneCtrl,
+                        fieldType: AppFieldType.phone,
+                        enabled: !isSubmitting,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _submit(),
+                        prefixIcon: const Icon(
+                          Icons.phone_outlined,
+                          color: AppColors.textSecondary,
+                          size: AppSizes.size20,
+                        ),
+                      ),
+
+                      if (!widget.isCreatingLeader &&
+                          widget.currentUserRole == AppRoles.superAdmin &&
+                          widget.availableLeaders.isNotEmpty) ...[
+                        AppSizes.heightSpace14,
+                        AppDropdown<String>(
+                          label: 'Assign Team Leader',
+                          hintText: 'Select a Team Leader',
+                          value: _selectedLeaderId,
+                          enabled: !isSubmitting,
+                          items: leaderMap.keys.toList(),
+                          itemLabelBuilder: (id) => leaderMap[id] ?? id,
+                          prefixIcon: const Icon(
+                            Icons.supervisor_account_outlined,
+                            color: AppColors.textSecondary,
+                            size: AppSizes.size20,
+                          ),
+                          onChanged: (val) {
+                            setState(() {
+                              _selectedLeaderId = val;
+                            });
+                          },
+                        ),
+                      ],
+
+                      AppSizes.heightSpace24,
+                      AppButton(
+                        label: widget.isCreatingLeader
+                            ? 'Create Leader'
+                            : 'Create Member',
+                        loadingLabel: 'Creating...',
+                        isLoading: isSubmitting,
+                        height: AppSizes.buttonHeightLg,
+                        borderRadius: AppSizes.borderRadiusPill,
+                        onPressed: _submit,
+                      ),
+                    ],
                   ),
-                  validator: AppValidators.name,
                 ),
-                AppSizes.heightSpace14,
-
-                AppTextField(
-                  label: 'Email Address',
-                  hintText: 'e.g. rahul@ipopi.com',
-                  controller: _emailCtrl,
-                  fieldType: AppFieldType.email,
-                  isRequired: true,
-                  prefixIcon: const Icon(
-                    Icons.mail_outline_rounded,
-                    color: AppColors.textSecondary,
-                    size: AppSizes.size20,
-                  ),
-                ),
-                AppSizes.heightSpace14,
-
-                AppTextField(
-                  label: 'Temporary Password',
-                  hintText: 'Minimum 6 characters',
-                  controller: _passwordCtrl,
-                  fieldType: AppFieldType.password,
-                  isRequired: true,
-                  prefixIcon: const Icon(
-                    Icons.lock_outline_rounded,
-                    color: AppColors.textSecondary,
-                    size: AppSizes.size20,
-                  ),
-                  validator: AppValidators.createPassword,
-                ),
-                AppSizes.heightSpace14,
-
-                AppTextField(
-                  label: 'Phone Number',
-                  hintText: 'e.g. 9876543210',
-                  controller: _phoneCtrl,
-                  fieldType: AppFieldType.phone,
-                  textInputAction: TextInputAction.done,
-                  onFieldSubmitted: (_) => _submit(),
-                  prefixIcon: const Icon(
-                    Icons.phone_outlined,
-                    color: AppColors.textSecondary,
-                    size: AppSizes.size20,
-                  ),
-                ),
-
-                if (!widget.isCreatingLeader &&
-                    widget.currentUserRole == AppRoles.superAdmin &&
-                    widget.availableLeaders.isNotEmpty) ...[
-                  AppSizes.heightSpace14,
-                  AppDropdown<String>(
-                    label: 'Assign Team Leader',
-                    hintText: 'Select a Team Leader',
-                    value: _selectedLeaderId,
-                    items: leaderMap.keys.toList(),
-                    itemLabelBuilder: (id) => leaderMap[id] ?? id,
-                    prefixIcon: const Icon(
-                      Icons.supervisor_account_outlined,
-                      color: AppColors.textSecondary,
-                      size: AppSizes.size20,
-                    ),
-                    onChanged: (val) {
-                      setState(() {
-                        _selectedLeaderId = val;
-                      });
-                    },
-                  ),
-                ],
-
-                AppSizes.heightSpace24,
-                AppButton(
-                  label:
-                      widget.isCreatingLeader ? 'Create Leader' : 'Create Member',
-                  height: AppSizes.buttonHeightLg,
-                  borderRadius: AppSizes.borderRadiusPill,
-                  onPressed: _submit,
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

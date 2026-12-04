@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -11,14 +13,57 @@ import 'package:ipopi_shoot_flutter/core/text_themes/app_fonts.dart';
 import 'package:ipopi_shoot_flutter/core/text_themes/app_text_field.dart';
 import 'package:ipopi_shoot_flutter/core/text_themes/app_text_themes.dart';
 import 'package:ipopi_shoot_flutter/data/bloc/auth/auth_bloc.dart';
+import 'package:ipopi_shoot_flutter/data/bloc/user/user_bloc.dart';
+import 'package:ipopi_shoot_flutter/data/models/user_model.dart';
 import 'package:ipopi_shoot_flutter/data/services/api_service.dart';
 import 'package:ipopi_shoot_flutter/views/auth/login_screen.dart';
+import 'package:ipopi_shoot_flutter/views/shell/widgets/create_user_sheet.dart';
 import 'package:ipopi_shoot_flutter/views/widgets/app_bottom_nav_bar.dart';
 import 'package:ipopi_shoot_flutter/views/widgets/app_button.dart';
+import 'package:ipopi_shoot_flutter/views/widgets/app_loader.dart';
+import 'package:ipopi_shoot_flutter/views/widgets/custom_app_bar.dart';
+
+class _DelayedFakeApiService extends ApiService {
+  final Completer<UserModel> createCompleter = Completer<UserModel>();
+
+  _DelayedFakeApiService()
+      : super(
+          apiClient: ApiClient(storage: const FlutterSecureStorage()),
+          storage: const FlutterSecureStorage(),
+        );
+
+  @override
+  Future<UserModel> createTeamMember({
+    required String name,
+    required String email,
+    required String password,
+    String? phone,
+    String? teamLeaderId,
+  }) {
+    return createCompleter.future;
+  }
+
+  @override
+  Future<List<UserModel>> listUsers({
+    String? role,
+    bool? isActive,
+    String? teamLeaderId,
+  }) async {
+    return const [
+      UserModel(
+        id: '1',
+        name: 'Aman Verma',
+        email: 'aman@ipopi.com',
+        role: AppRoles.teamMember,
+        isActive: true,
+      ),
+    ];
+  }
+}
 
 void main() {
   testWidgets(
-      'LoginScreen leaves fields blank when remember_me_status is false',
+      'LoginScreen disables AppBar (showAppBar: false) and leaves fields blank when remember_me is false',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
@@ -41,6 +86,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Log in'), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
     expect(find.byType(AppTextField), findsNWidgets(2));
     expect(find.byType(AppButton), findsOneWidget);
 
@@ -102,6 +148,41 @@ void main() {
     expect(checkbox.value, isTrue);
   });
 
+  testWidgets(
+      'AppScaffold toggles primaryYellow CustomAppBar with showAppBar true/false',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTextThemes.lightTheme,
+        home: const AppScaffold(
+          showAppBar: true,
+          title: 'Shoot Schedule',
+          body: SizedBox(),
+        ),
+      ),
+    );
+
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.text('Shoot Schedule'), findsOneWidget);
+    expect(
+      Theme.of(tester.element(find.byType(AppBar))).appBarTheme.backgroundColor,
+      AppColors.primaryYellow,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTextThemes.lightTheme,
+        home: const AppScaffold(
+          showAppBar: false,
+          title: 'Hidden Bar',
+          body: SizedBox(),
+        ),
+      ),
+    );
+
+    expect(find.byType(AppBar), findsNothing);
+  });
+
   testWidgets('AppBottomNavBar switches tabs smoothly', (tester) async {
     int selected = 0;
 
@@ -110,7 +191,10 @@ void main() {
         theme: AppTextThemes.lightTheme,
         home: StatefulBuilder(
           builder: (context, setState) {
-            return Scaffold(
+            return AppScaffold(
+              showAppBar: true,
+              title: 'IPOPI Shoot',
+              body: const SizedBox(),
               bottomNavigationBar: AppBottomNavBar(
                 currentIndex: selected,
                 onTap: (idx) => setState(() => selected = idx),
@@ -146,5 +230,73 @@ void main() {
     await tester.tap(find.text('Team'));
     await tester.pumpAndSettle();
     expect(selected, 2);
+  });
+
+  testWidgets(
+      'CreateUserSheet shows Creating... in button while submitting, then closes sheet',
+      (tester) async {
+    final fakeService = _DelayedFakeApiService();
+    final userBloc = UserBloc(apiService: fakeService);
+    addTearDown(userBloc.close);
+
+    await tester.pumpWidget(
+      BlocProvider<UserBloc>.value(
+        value: userBloc,
+        child: MaterialApp(
+          theme: AppTextThemes.lightTheme,
+          home: Builder(
+            builder: (context) => AppScaffold(
+              title: 'Team',
+              body: Center(
+                child: AppButton(
+                  width: 180,
+                  label: 'Open Sheet',
+                  onPressed: () => CreateUserSheet.show(
+                    context,
+                    isCreatingLeader: false,
+                    currentUserRole: AppRoles.teamLeader,
+                    availableLeaders: const [],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open Sheet'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add Team Member'), findsOneWidget);
+    expect(find.text('Create Member'), findsOneWidget);
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Aman Verma');
+    await tester.enterText(fields.at(1), 'aman@ipopi.com');
+    await tester.enterText(fields.at(2), 'Member@123');
+
+    await tester.ensureVisible(find.text('Create Member'));
+    await tester.tap(find.text('Create Member'));
+    await tester.pump();
+
+    // Sheet stays open and displays "Creating..." + spinner in button
+    expect(find.text('Add Team Member'), findsOneWidget);
+    expect(find.text('Creating...'), findsOneWidget);
+    expect(find.byType(AppLoader), findsOneWidget);
+
+    // Resolve the API call -> sheet closes cleanly
+    fakeService.createCompleter.complete(
+      const UserModel(
+        id: '1',
+        name: 'Aman Verma',
+        email: 'aman@ipopi.com',
+        role: AppRoles.teamMember,
+        isActive: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add Team Member'), findsNothing);
   });
 }

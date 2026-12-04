@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_sizes.dart';
-import '../../core/text_themes/app_fonts.dart';
 import '../../core/text_themes/app_text_themes.dart';
 
 class AppBottomNavItem {
@@ -104,13 +103,9 @@ class AppBottomNavBar extends StatelessWidget {
                           item.label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTextThemes.labelSmall.copyWith(
-                            color: isSelected
-                                ? AppColors.textPrimary
-                                : AppColors.textSecondary,
-                            fontWeight:
-                                isSelected ? AppFonts.bold : AppFonts.medium,
-                          ),
+                          style: isSelected
+                              ? AppTextThemes.primary11Bold
+                              : AppTextThemes.secondary11Medium,
                         ),
                       ],
                     ),

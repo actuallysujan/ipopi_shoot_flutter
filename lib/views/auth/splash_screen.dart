@@ -10,6 +10,7 @@ import '../../core/text_themes/app_text_themes.dart';
 import '../../data/bloc/auth/auth_bloc.dart';
 import '../../data/bloc/auth/auth_state.dart';
 import '../widgets/app_loader.dart';
+import '../widgets/custom_app_bar.dart';
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
@@ -33,7 +34,8 @@ class SplashScreen extends StatelessWidget {
 
     return BlocListener<AuthBloc, AuthState>(
       listener: (context, state) => _routeForState(state),
-      child: Scaffold(
+      child: AppScaffold(
+        showAppBar: false,
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -61,12 +63,12 @@ class SplashScreen extends StatelessWidget {
               AppSizes.heightSpace20,
               const Text(
                 AppConstants.appName,
-                style: AppTextThemes.headlineLarge,
+                style: AppTextThemes.primary28Bold,
               ),
               AppSizes.heightSpace6,
               const Text(
                 'Connecting to ipopi-shoot workspace...',
-                style: AppTextThemes.bodyMedium,
+                style: AppTextThemes.secondary14Regular,
               ),
               AppSizes.heightSpace28,
               const AppLoader(

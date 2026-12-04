@@ -7,14 +7,11 @@ import 'app_loader.dart';
 
 /// Unified reusable elevated button used across the entire application.
 ///
-/// Optimizations over raw template:
-/// - Uses centralized [AppTextThemes.labelLarge] (no hardcoded `"Product Sans"`).
-/// - Uses centralized [AppColors.primaryYellow], [AppColors.textPrimary], and [AppColors.border].
-/// - Properly wires [shadowColor] and [loadingIndicatorColor] instead of ignoring them.
-/// - Supports configurable [borderRadius] (e.g. `AppSizes.borderRadiusMd` or pill `AppSizes.borderRadiusPill`)
-///   and [elevation], plus ellipsis overflow protection for narrow layouts.
+/// Supports optional [loadingLabel] (e.g. `'Creating...'`) so long-running
+/// actions can display both a spinner and status text inside the button.
 class AppButton extends StatelessWidget {
   final String label;
+  final String? loadingLabel;
   final VoidCallback? onPressed;
   final double? width;
   final double height;
@@ -33,6 +30,7 @@ class AppButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
+    this.loadingLabel,
     this.textStyle,
     this.icon,
     this.width = double.infinity,
@@ -49,7 +47,7 @@ class AppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveStyle = (textStyle ?? AppTextThemes.labelLarge).copyWith(
+    final effectiveStyle = (textStyle ?? AppTextThemes.primary15Bold).copyWith(
       color: textStyle?.color ?? textColor,
     );
     final effectiveLoaderColor = loadingIndicatorColor ?? textColor;
@@ -63,7 +61,8 @@ class AppButton extends StatelessWidget {
           elevation: elevation,
           backgroundColor: backgroundColor,
           foregroundColor: textColor,
-          disabledBackgroundColor: backgroundColor.withValues(alpha: 0.6),
+          disabledBackgroundColor: backgroundColor.withValues(alpha: 0.7),
+          disabledForegroundColor: textColor,
           shadowColor: shadowColor ?? backgroundColor.withValues(alpha: 0.3),
           side: BorderSide(color: borderColor),
           shape: RoundedRectangleBorder(
@@ -71,11 +70,31 @@ class AppButton extends StatelessWidget {
           ),
         ),
         child: isLoading
-            ? AppLoader(
-                color: effectiveLoaderColor,
-                size: AppSizes.size20,
-                strokeWidth: 2.5,
-              )
+            ? (loadingLabel != null
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      AppLoader(
+                        color: effectiveLoaderColor,
+                        size: AppSizes.size18,
+                        strokeWidth: 2.3,
+                      ),
+                      AppSizes.widthSpace10,
+                      Flexible(
+                        child: Text(
+                          loadingLabel!,
+                          overflow: TextOverflow.ellipsis,
+                          style: effectiveStyle,
+                        ),
+                      ),
+                    ],
+                  )
+                : AppLoader(
+                    color: effectiveLoaderColor,
+                    size: AppSizes.size20,
+                    strokeWidth: 2.5,
+                  ))
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,

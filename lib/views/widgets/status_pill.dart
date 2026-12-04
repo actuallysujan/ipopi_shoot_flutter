@@ -60,7 +60,7 @@ class StatusPill extends StatelessWidget {
           AppSizes.widthSpace6,
           Text(
             label,
-            style: AppTextThemes.labelSmall.copyWith(color: color),
+            style: AppTextThemes.secondary11Medium.copyWith(color: color),
           ),
           if (onTap != null) ...[
             AppSizes.widthSpace4,

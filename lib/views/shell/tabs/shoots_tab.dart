@@ -76,11 +76,9 @@ class _ShootsTabState extends State<ShootsTab> {
                                   ? AppColors.primaryYellow
                                   : AppColors.border,
                             ),
-                            labelStyle: AppTextThemes.labelMedium.copyWith(
-                              color: selected
-                                  ? AppColors.textPrimary
-                                  : AppColors.textSecondary,
-                            ),
+                            labelStyle: selected
+                                ? AppTextThemes.primary13Medium
+                                : AppTextThemes.secondary13Medium,
                             onSelected: (_) => _selectedFilter.value = i,
                           ),
                         );
@@ -116,13 +114,13 @@ class _ShootsTabState extends State<ShootsTab> {
                     const Text(
                       'No Shoots Scheduled Yet',
                       textAlign: TextAlign.center,
-                      style: AppTextThemes.headlineMedium,
+                      style: AppTextThemes.primary20Bold,
                     ),
                     AppSizes.heightSpace8,
                     const Text(
                       'Your production shoots, call sheets, and crew schedules will appear here as soon as shoot endpoints are added to ipopi-shoot.',
                       textAlign: TextAlign.center,
-                      style: AppTextThemes.bodyMedium,
+                      style: AppTextThemes.secondary14Regular,
                     ),
                     AppSizes.heightSpace24,
                     AppButton(

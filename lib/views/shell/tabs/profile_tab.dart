@@ -53,13 +53,13 @@ class ProfileTab extends StatelessWidget {
                             user.name.isNotEmpty
                                 ? user.name[0].toUpperCase()
                                 : '?',
-                            style: AppTextThemes.headlineLarge,
+                            style: AppTextThemes.primary28Bold,
                           ),
                         ),
                         AppSizes.heightSpace14,
-                        Text(user.name, style: AppTextThemes.headlineMedium),
+                        Text(user.name, style: AppTextThemes.primary20Bold),
                         AppSizes.heightSpace4,
-                        Text(user.email, style: AppTextThemes.bodyMedium),
+                        Text(user.email, style: AppTextThemes.secondary14Regular),
                         AppSizes.heightSpace12,
                         Wrap(
                           spacing: AppSizes.size8,
@@ -82,7 +82,7 @@ class ProfileTab extends StatelessWidget {
                       children: [
                         const Text(
                           'Account Details',
-                          style: AppTextThemes.titleLarge,
+                          style: AppTextThemes.primary16Bold,
                         ),
                         const Divider(height: AppSizes.size24),
                         _ProfileDetailRow(
@@ -219,9 +219,9 @@ class _ProfileDetailRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: AppTextThemes.bodySmall),
+              Text(label, style: AppTextThemes.muted12Regular),
               AppSizes.heightSpace2,
-              Text(value, style: AppTextThemes.titleMedium),
+              Text(value, style: AppTextThemes.primary15Medium),
             ],
           ),
         ),

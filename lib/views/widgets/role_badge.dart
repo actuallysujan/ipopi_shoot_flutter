@@ -52,10 +52,10 @@ class RoleBadge extends StatelessWidget {
           AppSizes.widthSpace6,
           Text(
             AppRoles.label(role),
-            style: AppTextThemes.labelSmall.copyWith(
-              color: fg,
-              fontSize: compact ? 11 : 12,
-            ),
+            style: (compact
+                    ? AppTextThemes.secondary11Medium
+                    : AppTextThemes.secondary12Medium)
+                .copyWith(color: fg),
           ),
         ],
       ),

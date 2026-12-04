@@ -5,16 +5,9 @@ import 'package:flutter/services.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_sizes.dart';
 import '../utils/validators.dart';
-import 'app_fonts.dart';
 import 'app_text_themes.dart';
 
 /// Unified reusable dropdown field powered by `dropdown_button2`.
-///
-/// Optimizations & enhancements:
-/// - Generic `<T>` support (defaults seamlessly to `String` when `List<String>` is passed,
-///   while also supporting IDs/models via optional [itemLabelBuilder]).
-/// - Uses `Text.rich` so centralized `Product Sans` & accessibility scaling apply natively.
-/// - Uses centralized [AppColors], [AppTextThemes], [AppSizes], and [AppPadding].
 class AppDropdown<T> extends StatefulWidget {
   final String? label;
   final Widget? prefixIcon;
@@ -98,15 +91,12 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
           Text.rich(
             TextSpan(
               text: widget.label,
-              style: AppTextThemes.labelMedium,
+              style: AppTextThemes.primary13Medium,
               children: [
                 if (widget.isRequired)
-                  TextSpan(
+                  const TextSpan(
                     text: ' *',
-                    style: AppTextThemes.labelMedium.copyWith(
-                      color: AppColors.error,
-                      fontWeight: AppFonts.bold,
-                    ),
+                    style: AppTextThemes.error13Bold,
                   ),
               ],
             ),
@@ -120,9 +110,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
           hint: Text(
             widget.hintText,
             overflow: TextOverflow.ellipsis,
-            style: AppTextThemes.bodyMedium.copyWith(
-              color: AppColors.textMuted,
-            ),
+            style: AppTextThemes.muted14Regular,
           ),
           items: widget.items.map((T item) {
             return DropdownItem<T>(
@@ -130,9 +118,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
               child: Text(
                 _displayLabel(item),
                 overflow: TextOverflow.ellipsis,
-                style: AppTextThemes.titleMedium.copyWith(
-                  fontSize: AppSizes.size14,
-                ),
+                style: AppTextThemes.primary14Medium,
               ),
             );
           }).toList(),
@@ -144,8 +130,9 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
               : null,
           validator: widget.validator ??
               (widget.isRequired
-                  ? (T? val) =>
-                      val == null ? 'Please select ${widget.label ?? 'an option'}' : null
+                  ? (T? val) => val == null
+                      ? 'Please select ${widget.label ?? 'an option'}'
+                      : null
                   : null),
           dropdownStyleData: DropdownStyleData(
             maxHeight: 300,
@@ -163,7 +150,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
           decoration: InputDecoration(
             prefixIcon: widget.prefixIcon,
             helperText: widget.helperText,
-            helperStyle: AppTextThemes.bodySmall,
+            helperStyle: AppTextThemes.muted12Regular,
             contentPadding: AppPadding.symmetric(
               horizontal: AppSizes.size16,
               vertical: AppSizes.size12,
@@ -329,13 +316,10 @@ class _AppTextFieldState extends State<AppTextField> {
       maxLines: _isPasswordField ? 1 : widget.maxLines,
       inputFormatters: _inputFormatters(),
       validator: _validator(),
-      style: AppTextThemes.titleMedium.copyWith(fontSize: AppSizes.size14),
+      style: AppTextThemes.primary14Medium,
       decoration: InputDecoration(
         hintText: widget.hintText,
-        hintStyle: AppTextThemes.bodyMedium.copyWith(
-          fontSize: AppSizes.size14,
-          color: AppColors.textMuted,
-        ),
+        hintStyle: AppTextThemes.muted14Regular,
         contentPadding: widget.contentPadding ??
             AppPadding.symmetric(
               horizontal: AppSizes.size16,
@@ -350,8 +334,9 @@ class _AppTextFieldState extends State<AppTextField> {
                 child: widget.prefixIcon,
               )
             : null,
-        prefixIconConstraints:
-            widget.prefixIcon != null ? const BoxConstraints(minWidth: 46) : null,
+        prefixIconConstraints: widget.prefixIcon != null
+            ? const BoxConstraints(minWidth: 46)
+            : null,
         suffixIcon: _isPasswordField
             ? Padding(
                 padding: AppPadding.only(right: AppSizes.size6),
@@ -435,15 +420,12 @@ class _AppTextFieldState extends State<AppTextField> {
           Text.rich(
             TextSpan(
               text: widget.label,
-              style: AppTextThemes.labelMedium.copyWith(letterSpacing: 0.3),
+              style: AppTextThemes.primary13Medium.copyWith(letterSpacing: 0.3),
               children: [
                 if (widget.isRequired)
-                  TextSpan(
+                  const TextSpan(
                     text: ' *',
-                    style: AppTextThemes.labelMedium.copyWith(
-                      color: AppColors.error,
-                      fontWeight: AppFonts.bold,
-                    ),
+                    style: AppTextThemes.error13Bold,
                   ),
               ],
             ),
@@ -453,7 +435,7 @@ class _AppTextFieldState extends State<AppTextField> {
         field,
         if (widget.helperText?.trim().isNotEmpty ?? false) ...[
           AppSizes.heightSpace4,
-          Text(widget.helperText!, style: AppTextThemes.bodySmall),
+          Text(widget.helperText!, style: AppTextThemes.muted12Regular),
         ],
       ],
     );

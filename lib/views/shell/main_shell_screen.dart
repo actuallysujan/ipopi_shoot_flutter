@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
 
-import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/routes/app_routes.dart';
@@ -14,6 +13,7 @@ import '../../data/bloc/user/user_event.dart';
 import '../../data/bloc/user/user_state.dart';
 import '../widgets/app_bottom_nav_bar.dart';
 import '../widgets/app_loader.dart';
+import '../widgets/custom_app_bar.dart';
 import 'tabs/home_tab.dart';
 import 'tabs/profile_tab.dart';
 import 'tabs/shoots_tab.dart';
@@ -133,8 +133,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
         ),
         BlocListener<UserBloc, UserState>(
           listenWhen: (prev, curr) =>
-              prev.errorMessage != curr.errorMessage ||
-              prev.successMessage != curr.successMessage,
+              !prev.isSubmitting &&
+              (prev.errorMessage != curr.errorMessage ||
+                  prev.successMessage != curr.successMessage),
           listener: (context, state) {
             if (state.errorMessage != null) {
               AppSnackbar.error(state.errorMessage!);
@@ -148,7 +149,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
         selector: (s) => s.user != null,
         builder: (context, hasUser) {
           if (!hasUser) {
-            return const Scaffold(
+            return const AppScaffold(
+              showAppBar: false,
               body: Center(child: AppLoader(size: 28)),
             );
           }
@@ -156,28 +158,10 @@ class _MainShellScreenState extends State<MainShellScreen> {
           return ValueListenableBuilder<int>(
             valueListenable: _currentIndex,
             builder: (context, activeIndex, _) {
-              return Scaffold(
-                appBar: AppBar(
-                  title: Row(
-                    children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryYellow,
-                          borderRadius: BorderRadius.circular(AppSizes.size10),
-                        ),
-                        child: const Icon(
-                          Icons.camera_enhance_rounded,
-                          color: AppColors.textPrimary,
-                          size: 19,
-                        ),
-                      ),
-                      AppSizes.widthSpace10,
-                      Text(_tabTitles[activeIndex]),
-                    ],
-                  ),
-                ),
+              return AppScaffold(
+                showAppBar: true,
+                title: _tabTitles[activeIndex],
+                showBrandIcon: true,
                 body: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 960),

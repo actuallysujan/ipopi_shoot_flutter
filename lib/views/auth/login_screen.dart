@@ -8,7 +8,6 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/routes/app_routes.dart';
-import '../../core/text_themes/app_fonts.dart';
 import '../../core/text_themes/app_text_field.dart';
 import '../../core/text_themes/app_text_themes.dart';
 import '../../core/utils/app_snackbar.dart';
@@ -18,6 +17,7 @@ import '../../data/bloc/auth/auth_bloc.dart';
 import '../../data/bloc/auth/auth_event.dart';
 import '../../data/bloc/auth/auth_state.dart';
 import '../widgets/app_button.dart';
+import '../widgets/custom_app_bar.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -167,7 +167,8 @@ class _LoginScreenState extends State<LoginScreen> {
       builder: (context, state) {
         final isSubmitting = state.status == AuthStatus.authenticating;
 
-        return Scaffold(
+        return AppScaffold(
+          showAppBar: false,
           body: SafeArea(
             child: Center(
               child: SingleChildScrollView(
@@ -183,25 +184,20 @@ class _LoginScreenState extends State<LoginScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // Centered Title & Subtitle
-                        Text(
+                        const Text(
                           'Log in',
                           textAlign: TextAlign.center,
-                          style: AppTextThemes.displayLarge.copyWith(
-                            fontSize: AppSizes.size30,
-                          ),
+                          style: AppTextThemes.primary30Bold,
                         ),
                         AppSizes.heightSpace10,
                         Padding(
                           padding: AppPadding.symmetric(
                             horizontal: AppSizes.size16,
                           ),
-                          child: Text(
+                          child: const Text(
                             'Sign in to manage your shoots and schedule.',
                             textAlign: TextAlign.center,
-                            style: AppTextThemes.bodyMedium.copyWith(
-                              fontSize: 13.5,
-                              height: 1.45,
-                            ),
+                            style: AppTextThemes.secondary13Regular,
                           ),
                         ),
                         AppSizes.heightSpace32,
@@ -285,7 +281,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               AppSizes.widthSpace8,
                               const Text(
                                 'Remember me',
-                                style: AppTextThemes.labelMedium,
+                                style: AppTextThemes.primary13Medium,
                               ),
                             ],
                           ),
@@ -298,9 +294,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           height: AppSizes.buttonHeightLg,
                           borderRadius: AppSizes.borderRadiusPill,
                           isLoading: isSubmitting,
-                          textStyle: AppTextThemes.labelLarge.copyWith(
-                            fontSize: AppSizes.size16,
-                          ),
+                          textStyle: AppTextThemes.primary16Bold,
                           onPressed: _submitLogin,
                         ),
                         AppSizes.heightSpace20,
@@ -310,11 +304,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           alignment: WrapAlignment.center,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Text(
+                            const Text(
                               "Don't have an account? ",
-                              style: AppTextThemes.bodyMedium.copyWith(
-                                fontSize: 13,
-                              ),
+                              style: AppTextThemes.secondary13Regular,
                             ),
                             GestureDetector(
                               onTap: () {
@@ -323,12 +315,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                   title: 'Access Request',
                                 );
                               },
-                              child: Text(
+                              child: const Text(
                                 'Contact Admin!',
-                                style: AppTextThemes.labelMedium.copyWith(
-                                  fontWeight: AppFonts.bold,
-                                  color: AppColors.primaryYellowText,
-                                ),
+                                style: AppTextThemes.yellow13Bold,
                               ),
                             ),
                           ],
@@ -339,12 +328,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         AppSizes.heightSpace20,
 
                         // Quick Role Fill Section
-                        Text(
+                        const Text(
                           'Or Quick Fill Demo Role',
                           textAlign: TextAlign.center,
-                          style: AppTextThemes.labelMedium.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
+                          style: AppTextThemes.secondary13Medium,
                         ),
                         AppSizes.heightSpace18,
 
