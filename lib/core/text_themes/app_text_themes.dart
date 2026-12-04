@@ -245,7 +245,7 @@ class AppTextThemes {
   );
 
   // ---------------------------------------------------------------------------
-  // Muted / Hint Text Styles (AppColors.textMuted)
+  // Hint-Only Muted Text Styles (AppColors.textMuted — strictly for hint texts)
   // ---------------------------------------------------------------------------
 
   static const TextStyle muted14Regular = TextStyle(
@@ -271,14 +271,16 @@ class AppTextThemes {
   // White / Brand / Semantic Text Styles
   // ---------------------------------------------------------------------------
 
-  static const TextStyle white15Medium = TextStyle(
-    fontSize: 15,
+
+
+  static const TextStyle white14Medium = TextStyle(
+    fontSize: 14,
     fontWeight: AppFonts.medium,
+    height: 1.4,
     color: AppColors.white,
   );
-
-  static const TextStyle white14Regular = TextStyle(
-    fontSize: 14,
+  static const TextStyle white12Regular = TextStyle(
+    fontSize: 12,
     fontWeight: AppFonts.regular,
     height: 1.4,
     color: AppColors.white,
@@ -308,7 +310,7 @@ class AppTextThemes {
         titleMedium: primary15Medium,
         bodyLarge: primary15Regular,
         bodyMedium: secondary14Regular,
-        bodySmall: muted12Regular,
+        bodySmall: secondary12Regular,
         labelLarge: primary15Bold,
         labelMedium: primary13Medium,
         labelSmall: secondary11Medium,

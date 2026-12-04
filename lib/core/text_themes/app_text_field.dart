@@ -150,7 +150,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
           decoration: InputDecoration(
             prefixIcon: widget.prefixIcon,
             helperText: widget.helperText,
-            helperStyle: AppTextThemes.muted12Regular,
+            helperStyle: AppTextThemes.secondary12Regular,
             contentPadding: AppPadding.symmetric(
               horizontal: AppSizes.size16,
               vertical: AppSizes.size12,
@@ -299,10 +299,17 @@ class _AppTextFieldState extends State<AppTextField> {
   Widget build(BuildContext context) {
     final bool isReadOnly =
         widget.readOnly || widget.fieldType == AppFieldType.date;
+    final bool disableAutoCorrect =
+        _isPasswordField || widget.fieldType == AppFieldType.email;
 
     Widget field = TextFormField(
       controller: widget.controller,
       obscureText: _obscureText,
+      autocorrect: !disableAutoCorrect,
+      enableSuggestions: !disableAutoCorrect,
+      textCapitalization: disableAutoCorrect
+          ? TextCapitalization.none
+          : TextCapitalization.sentences,
       readOnly: isReadOnly,
       enabled: widget.enabled,
       autovalidateMode: widget.autovalidateMode,
@@ -435,7 +442,7 @@ class _AppTextFieldState extends State<AppTextField> {
         field,
         if (widget.helperText?.trim().isNotEmpty ?? false) ...[
           AppSizes.heightSpace4,
-          Text(widget.helperText!, style: AppTextThemes.muted12Regular),
+          Text(widget.helperText!, style: AppTextThemes.secondary12Regular),
         ],
       ],
     );
@@ -492,6 +499,8 @@ class _AppTextFieldState extends State<AppTextField> {
     switch (widget.fieldType) {
       case AppFieldType.email:
         return TextInputType.emailAddress;
+      case AppFieldType.password:
+        return TextInputType.visiblePassword;
       case AppFieldType.phone:
         return TextInputType.phone;
       case AppFieldType.number:

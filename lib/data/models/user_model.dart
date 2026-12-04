@@ -61,8 +61,10 @@ class UserModel extends Equatable {
     TeamLeaderSummary? leaderSummary;
 
     final rawLeader = json['teamLeader'];
-    if (rawLeader is Map<String, dynamic>) {
-      leaderSummary = TeamLeaderSummary.fromJson(rawLeader);
+    if (rawLeader is Map) {
+      leaderSummary = TeamLeaderSummary.fromJson(
+        Map<String, dynamic>.from(rawLeader),
+      );
       leaderId = leaderSummary.id;
     } else if (rawLeader is String && rawLeader.isNotEmpty) {
       leaderId = rawLeader;

@@ -9,6 +9,9 @@ class ApiClient {
   final FlutterSecureStorage _storage;
   final String _baseUrl;
 
+  /// In-memory token fallback so requests work even if platform secure storage throws
+  String? _memoryToken;
+
   ApiClient({
     String? baseUrl,
     FlutterSecureStorage? storage,
@@ -26,15 +29,27 @@ class ApiClient {
       ),
     );
 
-    // 1. Add Auth Token Interceptor
+    // 1. Add Auth Token Interceptor (skip public /auth/login & /health routes)
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          final token =
-              await _storage.read(key: AppConstants.accessTokenKey);
+          final isPublicRoute = options.path.contains(ApiEndpoints.login) ||
+              options.path == ApiEndpoints.health;
 
-          if (token != null && token.isNotEmpty) {
-            options.headers['Authorization'] = 'Bearer $token';
+          if (!isPublicRoute) {
+            String? token = _memoryToken;
+            if (token == null || token.isEmpty) {
+              try {
+                token = await _storage.read(key: AppConstants.accessTokenKey);
+                _memoryToken = token;
+              } catch (_) {
+                token = _memoryToken;
+              }
+            }
+
+            if (token != null && token.isNotEmpty) {
+              options.headers['Authorization'] = 'Bearer $token';
+            }
           }
 
           return handler.next(options);
@@ -51,6 +66,11 @@ class ApiClient {
     );
   }
 
+  /// Syncs the in-memory token cache with secure storage updates
+  void setMemoryToken(String? token) {
+    _memoryToken = token;
+  }
+
   /// Expose the base URL string
   String get baseUrl => _baseUrl;
 
@@ -60,7 +80,6 @@ class ApiClient {
       return '';
     }
 
-    // Trim whitespace, newlines, and fix windows backslashes
     String clean = relativeOrFullUrl.trim().replaceAll('\\', '/');
 
     if (clean.startsWith('http://') || clean.startsWith('https://')) {
@@ -132,7 +151,7 @@ class ApiClient {
     }
   }
 
-  /// Generic PATCH request (used by ipopi-shoot activate/deactivate endpoints)
+  /// Generic PATCH request
   Future<Response> patch(
     String path, {
     dynamic data,
@@ -222,7 +241,6 @@ class ApiClient {
 
         String? message;
         if (data is Map) {
-          // Check Zod / Mongoose field validation errors array from ipopi-shoot
           if (data['errors'] is List && (data['errors'] as List).isNotEmpty) {
             final firstErr = (data['errors'] as List).first;
             if (firstErr is Map && firstErr['message'] != null) {

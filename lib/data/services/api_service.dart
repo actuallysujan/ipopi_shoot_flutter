@@ -22,15 +22,29 @@ class ApiService {
   // ---------------------------------------------------------------------------
 
   Future<void> saveToken(String token) async {
-    await storage.write(key: AppConstants.accessTokenKey, value: token);
+    apiClient.setMemoryToken(token);
+    try {
+      await storage.write(key: AppConstants.accessTokenKey, value: token);
+    } catch (_) {
+      // In-memory token remains active for the current session
+    }
   }
 
   Future<String?> getToken() async {
-    return storage.read(key: AppConstants.accessTokenKey);
+    try {
+      final token = await storage.read(key: AppConstants.accessTokenKey);
+      apiClient.setMemoryToken(token);
+      return token;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> clearToken() async {
-    await storage.delete(key: AppConstants.accessTokenKey);
+    apiClient.setMemoryToken(null);
+    try {
+      await storage.delete(key: AppConstants.accessTokenKey);
+    } catch (_) {}
   }
 
   // ---------------------------------------------------------------------------
@@ -56,7 +70,7 @@ class ApiService {
       ApiEndpoints.login,
       data: {
         'email': email.trim().toLowerCase(),
-        'password': password,
+        'password': password.trim(),
       },
     );
 
@@ -124,7 +138,7 @@ class ApiService {
     final payload = <String, dynamic>{
       'name': name.trim(),
       'email': email.trim().toLowerCase(),
-      'password': password,
+      'password': password.trim(),
       if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
     };
 
@@ -150,7 +164,7 @@ class ApiService {
     final payload = <String, dynamic>{
       'name': name.trim(),
       'email': email.trim().toLowerCase(),
-      'password': password,
+      'password': password.trim(),
       if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
       if (teamLeaderId != null && teamLeaderId.trim().isNotEmpty)
         'teamLeaderId': teamLeaderId.trim(),

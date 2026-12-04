@@ -89,20 +89,24 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// Saves credentials when [_rememberMe] is checked, or clears them when unchecked.
   Future<void> _saveOrClearCredentials() async {
-    final prefs = await _getPrefs();
+    try {
+      final prefs = await _getPrefs();
 
-    if (_rememberMe) {
-      await prefs.setBool(AppConstants.rememberMeStatusKey, true);
-      await prefs.setString(
-        AppConstants.rememberedUsernameKey,
-        _emailController.text.trim(),
-      );
-      await _secureStorage.write(
-        key: AppConstants.rememberedPasswordKey,
-        value: _passwordController.text,
-      );
-    } else {
-      await _clearSavedCredentials(prefs);
+      if (_rememberMe) {
+        await prefs.setBool(AppConstants.rememberMeStatusKey, true);
+        await prefs.setString(
+          AppConstants.rememberedUsernameKey,
+          _emailController.text.trim(),
+        );
+        await _secureStorage.write(
+          key: AppConstants.rememberedPasswordKey,
+          value: _passwordController.text.trim(),
+        );
+      } else {
+        await _clearSavedCredentials(prefs);
+      }
+    } catch (_) {
+      // Never block login navigation if device keystore fails
     }
   }
 
@@ -133,7 +137,7 @@ class _LoginScreenState extends State<LoginScreen> {
     context.read<AuthBloc>().add(
           AuthLoginSubmitted(
             email: _emailController.text.trim(),
-            password: _passwordController.text,
+            password: _passwordController.text.trim(),
           ),
         );
   }
@@ -150,12 +154,15 @@ class _LoginScreenState extends State<LoginScreen> {
     return BlocConsumer<AuthBloc, AuthState>(
       listener: (context, state) async {
         if (state.status == AuthStatus.authenticated && state.user != null) {
+          final signedInUser = state.user!;
           await _saveOrClearCredentials();
-          AppSnackbar.success(
-            'Welcome back, ${state.user!.name} (${AppRoles.label(state.user!.role)})',
-            title: 'Signed In',
-          );
           Get.offAllNamed(AppRoutes.shell);
+          Future<void>.delayed(const Duration(milliseconds: 260), () {
+            AppSnackbar.success(
+              'Welcome back, ${signedInUser.name} (${AppRoles.label(signedInUser.role)})',
+              title: 'Signed In',
+            );
+          });
         } else if (state.status == AuthStatus.failure &&
             state.errorMessage != null) {
           AppSnackbar.error(state.errorMessage!, title: 'Login Failed');
@@ -349,30 +356,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         password: 'Admin@123456',
                                       ),
                             ),
-                            AppSizes.widthSpace18,
-                            _RoleCircleButton(
-                              icon: Icons.groups_2_outlined,
-                              tooltip: 'Team Leader',
-                              color: AppColors.teamLeaderBadge,
-                              onTap: isSubmitting
-                                  ? null
-                                  : () => _fillDemoCredentials(
-                                        email: 'leader1@ipopi.com',
-                                        password: 'Leader@123456',
-                                      ),
-                            ),
-                            AppSizes.widthSpace18,
-                            _RoleCircleButton(
-                              icon: Icons.camera_alt_outlined,
-                              tooltip: 'Team Member',
-                              color: AppColors.teamMemberBadge,
-                              onTap: isSubmitting
-                                  ? null
-                                  : () => _fillDemoCredentials(
-                                        email: 'member1@ipopi.com',
-                                        password: 'Member@123456',
-                                      ),
-                            ),
+
                           ],
                         ),
                       ],

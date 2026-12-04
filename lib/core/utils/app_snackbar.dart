@@ -52,11 +52,11 @@ class AppSnackbar {
       message,
       titleText: Text(
         title,
-        style: AppTextThemes.white15Medium,
+        style: AppTextThemes.white14Medium,
       ),
       messageText: Text(
         message,
-        style: AppTextThemes.white14Regular,
+        style: AppTextThemes.white12Regular,
       ),
       snackPosition: SnackPosition.TOP,
       backgroundColor: backgroundColor,

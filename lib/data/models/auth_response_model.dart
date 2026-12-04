@@ -15,14 +15,20 @@ class AuthResponseModel extends Equatable {
   });
 
   factory AuthResponseModel.fromJson(Map<String, dynamic> json) {
-    final data = (json['data'] as Map<String, dynamic>?) ?? {};
+    final rawData = json['data'];
+    final data = rawData is Map
+        ? Map<String, dynamic>.from(rawData)
+        : <String, dynamic>{};
+    final rawUser = data['user'];
+    final userMap = rawUser is Map
+        ? Map<String, dynamic>.from(rawUser)
+        : <String, dynamic>{};
+
     return AuthResponseModel(
       success: json['success'] == true,
       message: (json['message'] ?? 'Login successful').toString(),
       token: (data['token'] ?? '').toString(),
-      user: UserModel.fromJson(
-        (data['user'] as Map<String, dynamic>?) ?? {},
-      ),
+      user: UserModel.fromJson(userMap),
     );
   }
 

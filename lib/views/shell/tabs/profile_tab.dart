@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:get/get.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_sizes.dart';
-import '../../../core/routes/app_routes.dart';
 import '../../../core/text_themes/app_text_themes.dart';
 import '../../../data/bloc/auth/auth_bloc.dart';
 import '../../../data/bloc/auth/auth_event.dart';
@@ -23,7 +21,6 @@ class ProfileTab extends StatelessWidget {
   void _logout(BuildContext context) {
     context.read<UserBloc>().add(const UsersStateCleared());
     context.read<AuthBloc>().add(const AuthLogoutRequested());
-    Get.offAllNamed(AppRoutes.login);
   }
 
   @override
@@ -57,7 +54,7 @@ class ProfileTab extends StatelessWidget {
                           ),
                         ),
                         AppSizes.heightSpace14,
-                        Text(user.name, style: AppTextThemes.primary20Bold),
+                        Text(user.name, style: AppTextThemes.primary18Bold),
                         AppSizes.heightSpace4,
                         Text(user.email, style: AppTextThemes.secondary14Regular),
                         AppSizes.heightSpace12,
@@ -73,7 +70,7 @@ class ProfileTab extends StatelessWidget {
                       ],
                     ),
                   ),
-                  AppSizes.heightSpace20,
+                  AppSizes.heightSpace12,
 
                   // Account Details Card
                   AppSurfaceCard(
@@ -115,7 +112,7 @@ class ProfileTab extends StatelessWidget {
                       ],
                     ),
                   ),
-                  AppSizes.heightSpace20,
+                  AppSizes.heightSpace12,
 
                   // Server Actions & Logout
                   AppSurfaceCard(
@@ -141,25 +138,7 @@ class ProfileTab extends StatelessWidget {
                           },
                         ),
                         AppSizes.heightSpace12,
-                        AppButton(
-                          label: 'Check API Health (/health)',
-                          height: AppSizes.buttonHeight,
-                          borderRadius: AppSizes.borderRadiusPill,
-                          backgroundColor: AppColors.fieldFill,
-                          borderColor: AppColors.border,
-                          isLoading: state.isCheckingHealth,
-                          icon: const Icon(
-                            Icons.monitor_heart_outlined,
-                            size: AppSizes.size18,
-                            color: AppColors.textPrimary,
-                          ),
-                          onPressed: () {
-                            context
-                                .read<AuthBloc>()
-                                .add(const AuthServerHealthRequested());
-                          },
-                        ),
-                        AppSizes.heightSpace16,
+
                         AppButton(
                           label: 'Sign Out',
                           height: AppSizes.buttonHeight,
@@ -219,9 +198,9 @@ class _ProfileDetailRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: AppTextThemes.muted12Regular),
+              Text(label, style: AppTextThemes.secondary12Medium),
               AppSizes.heightSpace2,
-              Text(value, style: AppTextThemes.primary15Medium),
+              Text(value, style: AppTextThemes.primary14Medium),
             ],
           ),
         ),

@@ -81,7 +81,7 @@ class HomeTab extends StatelessWidget {
                           AppSizes.heightSpace4,
                           Text(
                             AppRoles.subtitle(user.role),
-                            style: AppTextThemes.muted12Regular,
+                            style: AppTextThemes.secondary12Regular,
                           ),
                         ],
                       ),
@@ -153,7 +153,7 @@ class HomeTab extends StatelessWidget {
                                     AppSizes.heightSpace4,
                                     const Text(
                                       'Jump directly into team setup or shoot scheduling.',
-                                      style: AppTextThemes.muted12Regular,
+                                      style: AppTextThemes.secondary12Regular,
                                     ),
                                     AppSizes.heightSpace16,
                                     Row(
@@ -163,11 +163,13 @@ class HomeTab extends StatelessWidget {
                                             child: AppButton(
                                               label: 'Add Leader',
                                               height: AppSizes.buttonHeightSm,
+                                              textStyle:
+                                                  AppTextThemes.primary12Bold,
                                               backgroundColor: AppColors.white,
                                               borderColor: AppColors.border,
                                               icon: const Icon(
                                                 Icons.person_add_alt_1_outlined,
-                                                size: AppSizes.size18,
+                                                size: AppSizes.size16,
                                                 color: AppColors.textPrimary,
                                               ),
                                               onPressed: () =>
@@ -185,9 +187,11 @@ class HomeTab extends StatelessWidget {
                                           child: AppButton(
                                             label: 'Add Member',
                                             height: AppSizes.buttonHeightSm,
+                                            textStyle:
+                                                AppTextThemes.primary12Bold,
                                             icon: const Icon(
                                               Icons.group_add_outlined,
-                                              size: AppSizes.size18,
+                                              size: AppSizes.size16,
                                               color: AppColors.textPrimary,
                                             ),
                                             onPressed: () =>
@@ -208,12 +212,14 @@ class HomeTab extends StatelessWidget {
                                           child: AppButton(
                                             label: 'View Shoots',
                                             height: AppSizes.buttonHeightSm,
+                                            textStyle:
+                                                AppTextThemes.primary12Bold,
                                             backgroundColor:
                                                 AppColors.fieldFill,
                                             borderColor: AppColors.border,
                                             icon: const Icon(
                                               Icons.videocam_outlined,
-                                              size: AppSizes.size18,
+                                              size: AppSizes.size16,
                                               color: AppColors.textPrimary,
                                             ),
                                             onPressed: () => onNavigateTab(1),
@@ -224,12 +230,14 @@ class HomeTab extends StatelessWidget {
                                           child: AppButton(
                                             label: 'Manage Team',
                                             height: AppSizes.buttonHeightSm,
+                                            textStyle:
+                                                AppTextThemes.primary12Bold,
                                             backgroundColor:
                                                 AppColors.fieldFill,
                                             borderColor: AppColors.border,
                                             icon: const Icon(
                                               Icons.people_outline_rounded,
-                                              size: AppSizes.size18,
+                                              size: AppSizes.size16,
                                               color: AppColors.textPrimary,
                                             ),
                                             onPressed: () => onNavigateTab(2),
@@ -253,16 +261,18 @@ class HomeTab extends StatelessWidget {
                               'Your Crew Assignment',
                               style: AppTextThemes.primary16Bold,
                             ),
-                            AppSizes.heightSpace8,
+                            AppSizes.heightSpace4,
                             Text(
                               user.teamLeader != null
                                   ? 'Reporting to Team Leader: ${user.teamLeader!.name} (${user.teamLeader!.email})'
                                   : 'You are active in the shoot crew pool.',
-                              style: AppTextThemes.secondary14Regular,
+                              style: AppTextThemes.secondary12Regular,
                             ),
                             AppSizes.heightSpace16,
                             AppButton(
                               label: 'Open Shoot Schedule',
+                              textStyle:
+                              AppTextThemes.primary14Bold,
                               height: AppSizes.buttonHeightSm,
                               borderRadius: AppSizes.borderRadiusPill,
                               icon: const Icon(
@@ -324,7 +334,7 @@ class _MetricTile extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppTextThemes.muted12Regular,
+            style: AppTextThemes.secondary12Medium,
           ),
         ],
       ),

@@ -144,6 +144,7 @@ class _TeamTabState extends State<TeamTab> {
                                         color: AppColors.textPrimary,
                                       ),
                                       label: 'Add Leader',
+                                      textStyle: AppTextThemes.primary12Bold,
                                       onPressed: state.isSubmitting
                                           ? null
                                           : () => CreateUserSheet.show(
@@ -165,6 +166,7 @@ class _TeamTabState extends State<TeamTab> {
                                       size: AppSizes.size18,
                                       color: AppColors.textPrimary,
                                     ),
+                                    textStyle: AppTextThemes.primary12Bold,
                                     label: 'Add Member',
                                     onPressed: state.isSubmitting
                                         ? null
@@ -411,7 +413,7 @@ class _UserTileCard extends StatelessWidget {
                   AppSizes.heightSpace2,
                   Text(
                     'Leader: ${item.teamLeader!.name}',
-                    style: AppTextThemes.muted12Regular,
+                    style: AppTextThemes.secondary12Medium,
                   ),
                 ],
               ],
@@ -519,12 +521,12 @@ class _TeamMemberAssignedView extends StatelessWidget {
                   children: [
                     const Text(
                       'My Shoot Team',
-                      style: AppTextThemes.primary20Bold,
+                      style: AppTextThemes.primary16Bold,
                     ),
-                    AppSizes.heightSpace8,
+                    AppSizes.heightSpace4,
                     const Text(
                       'Details of your reporting Team Leader from ipopi-shoot.',
-                      style: AppTextThemes.secondary14Regular,
+                      style: AppTextThemes.secondary12Regular,
                     ),
                     AppSizes.heightSpace18,
                     Container(
