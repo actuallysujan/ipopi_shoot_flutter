@@ -1,13 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../services/api_service.dart';
+import '../../services/push_notification_service.dart';
 import 'auth_event.dart';
 import 'auth_state.dart';
 
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final ApiService apiService;
+  final PushNotificationService? pushNotificationService;
 
-  AuthBloc({required this.apiService}) : super(const AuthState()) {
+  AuthBloc({
+    required this.apiService,
+    this.pushNotificationService,
+  }) : super(const AuthState()) {
     on<AuthSessionCheckRequested>(_onSessionCheckRequested);
     on<AuthServerHealthRequested>(_onServerHealthRequested);
     on<AuthLoginSubmitted>(_onLoginSubmitted);
@@ -28,7 +35,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       ),
     );
 
-    // Check backend health in parallel or first so UI always knows API status
     try {
       final health = await apiService.checkHealth();
       emit(state.copyWith(healthStatus: health, isCheckingHealth: false));
@@ -44,6 +50,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
     try {
       final user = await apiService.getMe();
+      // Sync device FCM token to POST /api/v1/notifications/fcm-token on session restore
+      unawaited(pushNotificationService?.syncTokenToBackend());
       emit(
         state.copyWith(
           status: AuthStatus.authenticated,
@@ -105,13 +113,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         password: event.password,
       );
 
-      // Fetch /auth/me right after login so populated teamLeader details are loaded
       var fullUser = authResponse.user;
       try {
         fullUser = await apiService.getMe();
-      } catch (_) {
-        // Fallback to user returned by /auth/login
-      }
+      } catch (_) {}
+
+      // Send device FCM token to POST /api/v1/notifications/fcm-token right after login
+      unawaited(pushNotificationService?.syncTokenToBackend());
 
       emit(
         state.copyWith(
@@ -166,6 +174,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthLogoutRequested event,
     Emitter<AuthState> emit,
   ) async {
+    // Remove FCM token from backend BEFORE clearing the JWT access token
+    await pushNotificationService?.removeTokenFromBackend();
     await apiService.clearToken();
     emit(
       state.copyWith(

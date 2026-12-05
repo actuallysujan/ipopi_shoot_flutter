@@ -8,6 +8,10 @@ import '../../../core/text_themes/app_text_themes.dart';
 import '../../../data/bloc/auth/auth_bloc.dart';
 import '../../../data/bloc/auth/auth_event.dart';
 import '../../../data/bloc/auth/auth_state.dart';
+import '../../../data/bloc/calendar/calendar_bloc.dart';
+import '../../../data/bloc/calendar/calendar_event.dart';
+import '../../../data/bloc/notification/notification_bloc.dart';
+import '../../../data/bloc/notification/notification_event.dart';
 import '../../../data/bloc/user/user_bloc.dart';
 import '../../../data/bloc/user/user_event.dart';
 import '../../widgets/app_button.dart';
@@ -19,6 +23,8 @@ class ProfileTab extends StatelessWidget {
   const ProfileTab({super.key});
 
   void _logout(BuildContext context) {
+    context.read<NotificationBloc>().add(const NotificationStateCleared());
+    context.read<CalendarBloc>().add(const CalendarStateCleared());
     context.read<UserBloc>().add(const UsersStateCleared());
     context.read<AuthBloc>().add(const AuthLogoutRequested());
   }

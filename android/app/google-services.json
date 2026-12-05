@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "136002844302",
+    "project_id": "ipopi-shoot",
+    "storage_bucket": "ipopi-shoot.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:136002844302:android:7c41cd2ea526dc59973bdf",
+        "android_client_info": {
+          "package_name": "com.example.ipopi_shoot_flutter"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAkO7ZCaPM1NViBsSsrzBye5Gbl2OdeP48"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

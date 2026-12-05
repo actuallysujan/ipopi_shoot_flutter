@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../data/bloc/auth/auth_bloc.dart';
 import '../../data/bloc/auth/auth_event.dart';
+import '../../data/bloc/calendar/calendar_bloc.dart';
+import '../../data/bloc/notification/notification_bloc.dart';
 import '../../data/bloc/user/user_bloc.dart';
 import 'service_locator.dart';
 
@@ -24,6 +26,12 @@ class AppBlocProviders extends StatelessWidget {
         ),
         BlocProvider<UserBloc>.value(
           value: sl<UserBloc>(),
+        ),
+        BlocProvider<CalendarBloc>.value(
+          value: sl<CalendarBloc>(),
+        ),
+        BlocProvider<NotificationBloc>.value(
+          value: sl<NotificationBloc>(),
         ),
       ],
       child: child,

@@ -20,4 +20,17 @@ class ApiEndpoints {
   static String deactivateUser(String id) => '/users/$id/deactivate';
   static String activateUser(String id) => '/users/$id/activate';
   static String deleteUser(String id) => '/users/$id';
+
+  // 4. Calendar & Shoot Schedule (/api/v1/calendar)
+  static const String calendarEvents = '/calendar/events';
+  static String calendarEventById(String id) => '/calendar/events/$id';
+  static String calendarEventStatus(String id) => '/calendar/events/$id/status';
+
+  // 5. Notifications & Push (/api/v1/notifications)
+  static const String notifications = '/notifications';
+  static const String notificationsReadAll = '/notifications/read-all';
+  static String notificationMarkRead(String id) => '/notifications/$id/read';
+  static const String notificationsFcmToken = '/notifications/fcm-token';
+  static const String notificationsDevices = '/notifications/devices';
+  static const String notificationsTestPush = '/notifications/test-push';
 }

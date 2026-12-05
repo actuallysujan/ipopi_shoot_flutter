@@ -1,16 +1,29 @@
+import 'dart:async';
+
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
 
+import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/routes/app_routes.dart';
+import '../../core/text_themes/app_text_themes.dart';
 import '../../core/utils/app_snackbar.dart';
+import '../../core/utils/service_locator.dart';
 import '../../data/bloc/auth/auth_bloc.dart';
 import '../../data/bloc/auth/auth_state.dart';
+import '../../data/bloc/calendar/calendar_bloc.dart';
+import '../../data/bloc/calendar/calendar_event.dart';
+import '../../data/bloc/calendar/calendar_state.dart';
+import '../../data/bloc/notification/notification_bloc.dart';
+import '../../data/bloc/notification/notification_event.dart';
+import '../../data/bloc/notification/notification_state.dart';
 import '../../data/bloc/user/user_bloc.dart';
 import '../../data/bloc/user/user_event.dart';
 import '../../data/bloc/user/user_state.dart';
+import '../../data/services/push_notification_service.dart';
 import '../widgets/app_bottom_nav_bar.dart';
 import '../widgets/app_loader.dart';
 import '../widgets/custom_app_bar.dart';
@@ -18,6 +31,7 @@ import 'tabs/home_tab.dart';
 import 'tabs/profile_tab.dart';
 import 'tabs/shoots_tab.dart';
 import 'tabs/team_tab.dart';
+import 'widgets/notifications_sheet.dart';
 
 /// Persistent Shell Screen hosting the Bottom Navigation Bar and lazy-mounted
 /// tab views wrapped in [RepaintBoundary] for 120fps navigation smoothness.
@@ -61,6 +75,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
   final ValueNotifier<int> _currentIndex = ValueNotifier<int>(0);
   final Set<int> _visitedTabs = <int>{0};
+  StreamSubscription<RemoteMessage>? _fcmForegroundSub;
 
   @override
   void initState() {
@@ -68,10 +83,26 @@ class _MainShellScreenState extends State<MainShellScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadInitialRoleData();
     });
+
+    if (sl.isRegistered<PushNotificationService>()) {
+      _fcmForegroundSub =
+          sl<PushNotificationService>().onForegroundMessage.listen((msg) {
+        if (!mounted) return;
+        context
+            .read<NotificationBloc>()
+            .add(const NotificationsFetchRequested(silent: true));
+        final title = msg.notification?.title ?? 'New Notification';
+        final body = msg.notification?.body ?? '';
+        if (body.isNotEmpty) {
+          AppSnackbar.info(body, title: title);
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
+    _fcmForegroundSub?.cancel();
     _currentIndex.dispose();
     super.dispose();
   }
@@ -86,6 +117,14 @@ class _MainShellScreenState extends State<MainShellScreen> {
     if (user.role == AppRoles.superAdmin || user.role == AppRoles.teamLeader) {
       context.read<UserBloc>().add(const UsersFetchRequested());
     }
+
+    // Silently warm up calendar & notifications
+    context
+        .read<CalendarBloc>()
+        .add(const CalendarEventsFetchRequested(silent: true));
+    context
+        .read<NotificationBloc>()
+        .add(const NotificationsFetchRequested(silent: true));
   }
 
   void _selectTab(int index) {
@@ -144,6 +183,31 @@ class _MainShellScreenState extends State<MainShellScreen> {
             }
           },
         ),
+        BlocListener<CalendarBloc, CalendarState>(
+          listenWhen: (prev, curr) =>
+              !prev.isSubmitting &&
+              (prev.errorMessage != curr.errorMessage ||
+                  prev.successMessage != curr.successMessage),
+          listener: (context, state) {
+            if (state.errorMessage != null) {
+              AppSnackbar.error(state.errorMessage!);
+            } else if (state.successMessage != null) {
+              AppSnackbar.success(state.successMessage!);
+            }
+          },
+        ),
+        BlocListener<NotificationBloc, NotificationState>(
+          listenWhen: (prev, curr) =>
+              prev.errorMessage != curr.errorMessage ||
+              prev.successMessage != curr.successMessage,
+          listener: (context, state) {
+            if (state.errorMessage != null) {
+              AppSnackbar.error(state.errorMessage!);
+            } else if (state.successMessage != null) {
+              AppSnackbar.success(state.successMessage!);
+            }
+          },
+        ),
       ],
       child: BlocSelector<AuthBloc, AuthState, bool>(
         selector: (s) => s.user != null,
@@ -162,6 +226,49 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 showAppBar: true,
                 title: _tabTitles[activeIndex],
                 showBrandIcon: true,
+                actions: [
+                  BlocSelector<NotificationBloc, NotificationState, int>(
+                    selector: (s) => s.unreadCount,
+                    builder: (context, unreadCount) {
+                      return IconButton(
+                        tooltip: 'Notifications',
+                        onPressed: () => NotificationsSheet.show(context),
+                        icon: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            const Icon(Icons.notifications_none_rounded),
+                            if (unreadCount > 0)
+                              Positioned(
+                                right: -4,
+                                top: -4,
+                                child: Container(
+                                  padding: AppPadding.symmetric(
+                                    horizontal: AppSizes.size4,
+                                    vertical: 1,
+                                  ),
+                                  constraints: const BoxConstraints(
+                                    minWidth: 16,
+                                    minHeight: 16,
+                                  ),
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.error,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    unreadCount > 9 ? '9+' : '$unreadCount',
+                                    style: AppTextThemes.white12Regular
+                                        .copyWith(fontSize: 10),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                  AppSizes.widthSpace8,
+                ],
                 body: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 960),
