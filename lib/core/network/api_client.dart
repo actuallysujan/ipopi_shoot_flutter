@@ -33,6 +33,11 @@ class ApiClient {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+          if (options.data is FormData) {
+            options.headers.remove('Content-Type');
+            options.headers.remove('content-type');
+          }
+
           final isPublicRoute = options.path.contains(ApiEndpoints.login) ||
               options.path == ApiEndpoints.health;
 

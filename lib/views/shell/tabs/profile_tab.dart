@@ -10,6 +10,8 @@ import '../../../data/bloc/auth/auth_event.dart';
 import '../../../data/bloc/auth/auth_state.dart';
 import '../../../data/bloc/calendar/calendar_bloc.dart';
 import '../../../data/bloc/calendar/calendar_event.dart';
+import '../../../data/bloc/expense/expense_bloc.dart';
+import '../../../data/bloc/expense/expense_event.dart';
 import '../../../data/bloc/notification/notification_bloc.dart';
 import '../../../data/bloc/notification/notification_event.dart';
 import '../../../data/bloc/user/user_bloc.dart';
@@ -24,6 +26,7 @@ class ProfileTab extends StatelessWidget {
 
   void _logout(BuildContext context) {
     context.read<NotificationBloc>().add(const NotificationStateCleared());
+    context.read<ExpenseBloc>().add(const ExpenseStateCleared());
     context.read<CalendarBloc>().add(const CalendarStateCleared());
     context.read<UserBloc>().add(const UsersStateCleared());
     context.read<AuthBloc>().add(const AuthLogoutRequested());
@@ -70,6 +73,7 @@ class ProfileTab extends StatelessWidget {
                           alignment: WrapAlignment.center,
                           children: [
                             RoleBadge(role: user.role),
+                            DesignationBadge(designation: user.designation),
                             StatusPill.active(user.isActive),
                           ],
                         ),
@@ -92,6 +96,12 @@ class ProfileTab extends StatelessWidget {
                           icon: Icons.badge_outlined,
                           label: 'Workspace Role',
                           value: AppRoles.label(user.role),
+                        ),
+                        AppSizes.heightSpace14,
+                        _ProfileDetailRow(
+                          icon: Icons.work_outline_rounded,
+                          label: 'Crew Designation',
+                          value: AppDesignations.label(user.designation),
                         ),
                         AppSizes.heightSpace14,
                         _ProfileDetailRow(

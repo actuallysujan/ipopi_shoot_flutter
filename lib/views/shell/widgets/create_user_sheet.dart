@@ -14,24 +14,31 @@ import '../../../data/bloc/user/user_state.dart';
 import '../../../data/models/user_model.dart';
 import '../../widgets/app_button.dart';
 
-/// Smooth, keyboard-aware modal bottom sheet for creating Team Leaders & Members.
+/// Smooth, keyboard-aware modal bottom sheet for creating HR, Team Leaders & Team Members.
 /// Shows `"Creating..."` loading state inside [AppButton], then closes the sheet
 /// and displays the confirmation snackbar upon completion.
 class CreateUserSheet extends StatefulWidget {
   final bool isCreatingLeader;
+  final String? targetRole;
   final String currentUserRole;
   final List<UserModel> availableLeaders;
 
   const CreateUserSheet({
     super.key,
-    required this.isCreatingLeader,
+    this.isCreatingLeader = false,
+    this.targetRole,
     required this.currentUserRole,
     required this.availableLeaders,
   });
 
+  String get resolvedRole =>
+      targetRole ??
+      (isCreatingLeader ? AppRoles.teamLeader : AppRoles.teamMember);
+
   static Future<void> show(
     BuildContext context, {
-    required bool isCreatingLeader,
+    bool isCreatingLeader = false,
+    String? targetRole,
     required String currentUserRole,
     required List<UserModel> availableLeaders,
   }) async {
@@ -44,6 +51,7 @@ class CreateUserSheet extends StatefulWidget {
         value: userBloc,
         child: CreateUserSheet(
           isCreatingLeader: isCreatingLeader,
+          targetRole: targetRole,
           currentUserRole: currentUserRole,
           availableLeaders: availableLeaders,
         ),
@@ -69,7 +77,18 @@ class _CreateUserSheetState extends State<CreateUserSheet> {
   final TextEditingController _phoneCtrl = TextEditingController();
 
   String? _selectedLeaderId = _unassignedKey;
+  late String _selectedDesignation;
   bool _hasSubmitted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedDesignation = switch (widget.resolvedRole) {
+      AppRoles.hr => AppDesignations.hr,
+      AppRoles.teamLeader => AppDesignations.manager,
+      _ => AppDesignations.photographer,
+    };
+  }
 
   @override
   void dispose() {
@@ -88,13 +107,26 @@ class _CreateUserSheetState extends State<CreateUserSheet> {
 
     _hasSubmitted = true;
     final userBloc = context.read<UserBloc>();
-    if (widget.isCreatingLeader) {
+    final role = widget.resolvedRole;
+
+    if (role == AppRoles.hr) {
+      userBloc.add(
+        HrUserCreateRequested(
+          name: _nameCtrl.text,
+          email: _emailCtrl.text,
+          password: _passwordCtrl.text,
+          phone: _phoneCtrl.text,
+          designation: _selectedDesignation,
+        ),
+      );
+    } else if (role == AppRoles.teamLeader) {
       userBloc.add(
         TeamLeaderCreateRequested(
           name: _nameCtrl.text,
           email: _emailCtrl.text,
           password: _passwordCtrl.text,
           phone: _phoneCtrl.text,
+          designation: _selectedDesignation,
         ),
       );
     } else {
@@ -108,6 +140,7 @@ class _CreateUserSheetState extends State<CreateUserSheet> {
           email: _emailCtrl.text,
           password: _passwordCtrl.text,
           phone: _phoneCtrl.text,
+          designation: _selectedDesignation,
           teamLeaderId: resolvedLeaderId,
         ),
       );
@@ -117,10 +150,17 @@ class _CreateUserSheetState extends State<CreateUserSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final role = widget.resolvedRole;
     final leaderMap = <String, String>{
       _unassignedKey: 'Unassigned',
       for (final leader in widget.availableLeaders)
         leader.id: '${leader.name} (${leader.email})',
+    };
+
+    final (String sheetTitle, String buttonLabel) = switch (role) {
+      AppRoles.hr => ('Add HR Reviewer', 'Create HR Account'),
+      AppRoles.teamLeader => ('Add Team Leader', 'Create Leader'),
+      _ => ('Add Team Member', 'Create Member'),
     };
 
     return BlocConsumer<UserBloc, UserState>(
@@ -155,7 +195,6 @@ class _CreateUserSheetState extends State<CreateUserSheet> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Drag Handle
                       Center(
                         child: Container(
                           width: 40,
@@ -172,9 +211,7 @@ class _CreateUserSheetState extends State<CreateUserSheet> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            widget.isCreatingLeader
-                                ? 'Add Team Leader'
-                                : 'Add Team Member',
+                            sheetTitle,
                             style: AppTextThemes.primary20Bold,
                           ),
                           IconButton(
@@ -250,8 +287,28 @@ class _CreateUserSheetState extends State<CreateUserSheet> {
                           size: AppSizes.size20,
                         ),
                       ),
+                      AppSizes.heightSpace14,
 
-                      if (!widget.isCreatingLeader &&
+                      AppDropdown<String>(
+                        label: 'Crew Designation',
+                        hintText: 'Select designation',
+                        value: _selectedDesignation,
+                        enabled: !isSubmitting,
+                        items: AppDesignations.all,
+                        itemLabelBuilder: AppDesignations.label,
+                        prefixIcon: const Icon(
+                          Icons.work_outline_rounded,
+                          color: AppColors.textSecondary,
+                          size: AppSizes.size20,
+                        ),
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() => _selectedDesignation = val);
+                          }
+                        },
+                      ),
+
+                      if (role == AppRoles.teamMember &&
                           widget.currentUserRole == AppRoles.superAdmin &&
                           widget.availableLeaders.isNotEmpty) ...[
                         AppSizes.heightSpace14,
@@ -277,9 +334,7 @@ class _CreateUserSheetState extends State<CreateUserSheet> {
 
                       AppSizes.heightSpace24,
                       AppButton(
-                        label: widget.isCreatingLeader
-                            ? 'Create Leader'
-                            : 'Create Member',
+                        label: buttonLabel,
                         loadingLabel: 'Creating...',
                         isLoading: isSubmitting,
                         height: AppSizes.buttonHeightLg,

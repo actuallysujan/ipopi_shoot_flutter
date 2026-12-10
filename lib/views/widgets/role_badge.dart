@@ -23,6 +23,11 @@ class RoleBadge extends StatelessWidget {
           AppColors.superAdminBg,
           Icons.shield_outlined,
         ),
+      AppRoles.hr => (
+          AppColors.hrBadge,
+          AppColors.hrBg,
+          Icons.fact_check_outlined,
+        ),
       AppRoles.teamLeader => (
           AppColors.teamLeaderBadge,
           AppColors.teamLeaderBg,
@@ -58,6 +63,34 @@ class RoleBadge extends StatelessWidget {
                 .copyWith(color: fg),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class DesignationBadge extends StatelessWidget {
+  final String? designation;
+
+  const DesignationBadge({
+    super.key,
+    required this.designation,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: AppPadding.symmetric(
+        horizontal: AppSizes.size8,
+        vertical: AppSizes.size4,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.fieldFill,
+        borderRadius: BorderRadius.circular(AppSizes.size20),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Text(
+        AppDesignations.label(designation),
+        style: AppTextThemes.secondary11Medium,
       ),
     );
   }

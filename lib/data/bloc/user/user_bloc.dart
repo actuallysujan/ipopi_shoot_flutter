@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../services/api_service.dart';
 import 'user_event.dart';
 import 'user_state.dart';
@@ -9,8 +10,10 @@ class UserBloc extends Bloc<UserEvent, UserState> {
 
   UserBloc({required this.apiService}) : super(const UserState()) {
     on<UsersFetchRequested>(_onFetchUsers);
+    on<HrUserCreateRequested>(_onCreateHrUser);
     on<TeamLeaderCreateRequested>(_onCreateTeamLeader);
     on<TeamMemberCreateRequested>(_onCreateTeamMember);
+    on<UserDesignationUpdateRequested>(_onUpdateDesignation);
     on<UserDeactivateRequested>(_onDeactivateUser);
     on<UserActivateRequested>(_onActivateUser);
     on<UserDeleteRequested>(_onDeleteUser);
@@ -26,6 +29,8 @@ class UserBloc extends Bloc<UserEvent, UserState> {
         isLoading: true,
         selectedRoleFilter: event.role,
         clearRoleFilter: event.role == null,
+        selectedDesignationFilter: event.designation,
+        clearDesignationFilter: event.designation == null,
         selectedActiveFilter: event.isActive,
         clearActiveFilter: event.isActive == null,
         clearError: true,
@@ -36,6 +41,7 @@ class UserBloc extends Bloc<UserEvent, UserState> {
     try {
       final users = await apiService.listUsers(
         role: event.role,
+        designation: event.designation,
         isActive: event.isActive,
         teamLeaderId: event.teamLeaderId,
       );
@@ -44,6 +50,48 @@ class UserBloc extends Bloc<UserEvent, UserState> {
       emit(
         state.copyWith(
           isLoading: false,
+          errorMessage: e.toString(),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onCreateHrUser(
+    HrUserCreateRequested event,
+    Emitter<UserState> emit,
+  ) async {
+    emit(
+      state.copyWith(
+        isSubmitting: true,
+        clearError: true,
+        clearSuccess: true,
+      ),
+    );
+
+    try {
+      final created = await apiService.createHr(
+        name: event.name,
+        email: event.email,
+        password: event.password,
+        phone: event.phone,
+        designation: event.designation,
+      );
+      final refreshed = await apiService.listUsers(
+        role: state.selectedRoleFilter,
+        designation: state.selectedDesignationFilter,
+        isActive: state.selectedActiveFilter,
+      );
+      emit(
+        state.copyWith(
+          isSubmitting: false,
+          users: refreshed,
+          successMessage: 'HR user "${created.name}" created successfully',
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          isSubmitting: false,
           errorMessage: e.toString(),
         ),
       );
@@ -68,9 +116,11 @@ class UserBloc extends Bloc<UserEvent, UserState> {
         email: event.email,
         password: event.password,
         phone: event.phone,
+        designation: event.designation,
       );
       final refreshed = await apiService.listUsers(
         role: state.selectedRoleFilter,
+        designation: state.selectedDesignationFilter,
         isActive: state.selectedActiveFilter,
       );
       emit(
@@ -108,10 +158,12 @@ class UserBloc extends Bloc<UserEvent, UserState> {
         email: event.email,
         password: event.password,
         phone: event.phone,
+        designation: event.designation,
         teamLeaderId: event.teamLeaderId,
       );
       final refreshed = await apiService.listUsers(
         role: state.selectedRoleFilter,
+        designation: state.selectedDesignationFilter,
         isActive: state.selectedActiveFilter,
       );
       emit(
@@ -125,6 +177,46 @@ class UserBloc extends Bloc<UserEvent, UserState> {
       emit(
         state.copyWith(
           isSubmitting: false,
+          errorMessage: e.toString(),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onUpdateDesignation(
+    UserDesignationUpdateRequested event,
+    Emitter<UserState> emit,
+  ) async {
+    emit(
+      state.copyWith(
+        processingUserId: event.userId,
+        clearError: true,
+        clearSuccess: true,
+      ),
+    );
+
+    try {
+      final updated = await apiService.updateUserDesignation(
+        userId: event.userId,
+        designation: event.designation,
+      );
+      final refreshed = await apiService.listUsers(
+        role: state.selectedRoleFilter,
+        designation: state.selectedDesignationFilter,
+        isActive: state.selectedActiveFilter,
+      );
+      emit(
+        state.copyWith(
+          clearProcessingUser: true,
+          users: refreshed,
+          successMessage:
+              '${updated.name} updated to ${AppDesignations.label(updated.designation)}',
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          clearProcessingUser: true,
           errorMessage: e.toString(),
         ),
       );
@@ -147,6 +239,7 @@ class UserBloc extends Bloc<UserEvent, UserState> {
       final updated = await apiService.deactivateUser(event.userId);
       final refreshed = await apiService.listUsers(
         role: state.selectedRoleFilter,
+        designation: state.selectedDesignationFilter,
         isActive: state.selectedActiveFilter,
       );
       emit(
@@ -182,6 +275,7 @@ class UserBloc extends Bloc<UserEvent, UserState> {
       final updated = await apiService.activateUser(event.userId);
       final refreshed = await apiService.listUsers(
         role: state.selectedRoleFilter,
+        designation: state.selectedDesignationFilter,
         isActive: state.selectedActiveFilter,
       );
       emit(

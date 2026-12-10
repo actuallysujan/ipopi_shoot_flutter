@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/bloc/auth/auth_bloc.dart';
 import '../../data/bloc/calendar/calendar_bloc.dart';
+import '../../data/bloc/expense/expense_bloc.dart';
 import '../../data/bloc/notification/notification_bloc.dart';
 import '../../data/bloc/user/user_bloc.dart';
 import '../../data/services/api_service.dart';
@@ -57,6 +58,10 @@ Future<void> setupServiceLocator() async {
 
   sl.registerLazySingleton<CalendarBloc>(
     () => CalendarBloc(apiService: sl<ApiService>()),
+  );
+
+  sl.registerLazySingleton<ExpenseBloc>(
+    () => ExpenseBloc(apiService: sl<ApiService>()),
   );
 
   sl.registerLazySingleton<NotificationBloc>(

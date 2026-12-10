@@ -34,6 +34,35 @@ class NotificationEventSummary extends Equatable {
   List<Object?> get props => [id, title, eventType, startAt, location, status];
 }
 
+class NotificationExpenseSummary extends Equatable {
+  final String id;
+  final String title;
+  final double amount;
+  final String currency;
+  final String status;
+
+  const NotificationExpenseSummary({
+    required this.id,
+    required this.title,
+    required this.amount,
+    required this.currency,
+    required this.status,
+  });
+
+  factory NotificationExpenseSummary.fromJson(Map<String, dynamic> json) {
+    return NotificationExpenseSummary(
+      id: (json['_id'] ?? json['id'] ?? '').toString(),
+      title: (json['title'] ?? '').toString(),
+      amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      currency: (json['currency'] ?? 'INR').toString(),
+      status: (json['status'] ?? 'pending').toString(),
+    );
+  }
+
+  @override
+  List<Object?> get props => [id, title, amount, currency, status];
+}
+
 class NotificationModel extends Equatable {
   final String id;
   final String title;
@@ -44,6 +73,8 @@ class NotificationModel extends Equatable {
   final DateTime? createdAt;
   final String? eventId;
   final NotificationEventSummary? event;
+  final String? expenseId;
+  final NotificationExpenseSummary? expense;
 
   const NotificationModel({
     required this.id,
@@ -55,6 +86,8 @@ class NotificationModel extends Equatable {
     this.createdAt,
     this.eventId,
     this.event,
+    this.expenseId,
+    this.expense,
   });
 
   factory NotificationModel.fromJson(Map<String, dynamic> json) {
@@ -71,6 +104,18 @@ class NotificationModel extends Equatable {
       resolvedEventId = rawEvent;
     }
 
+    String? resolvedExpenseId;
+    NotificationExpenseSummary? expenseSummary;
+    final rawExpense = json['expense'];
+    if (rawExpense is Map) {
+      expenseSummary = NotificationExpenseSummary.fromJson(
+        Map<String, dynamic>.from(rawExpense),
+      );
+      resolvedExpenseId = expenseSummary.id;
+    } else if (rawExpense is String && rawExpense.isNotEmpty) {
+      resolvedExpenseId = rawExpense;
+    }
+
     return NotificationModel(
       id: (json['_id'] ?? json['id'] ?? '').toString(),
       title: (json['title'] ?? '').toString(),
@@ -85,6 +130,8 @@ class NotificationModel extends Equatable {
           : null,
       eventId: resolvedEventId,
       event: eventSummary,
+      expenseId: resolvedExpenseId,
+      expense: expenseSummary,
     );
   }
 
@@ -99,6 +146,8 @@ class NotificationModel extends Equatable {
       createdAt: createdAt,
       eventId: eventId,
       event: event,
+      expenseId: expenseId,
+      expense: expense,
     );
   }
 
@@ -113,6 +162,8 @@ class NotificationModel extends Equatable {
         createdAt,
         eventId,
         event,
+        expenseId,
+        expense,
       ];
 }
 

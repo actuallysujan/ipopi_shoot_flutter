@@ -13,10 +13,20 @@ import 'package:ipopi_shoot_flutter/core/text_themes/app_fonts.dart';
 import 'package:ipopi_shoot_flutter/core/text_themes/app_text_field.dart';
 import 'package:ipopi_shoot_flutter/core/text_themes/app_text_themes.dart';
 import 'package:ipopi_shoot_flutter/data/bloc/auth/auth_bloc.dart';
+import 'package:ipopi_shoot_flutter/data/bloc/auth/auth_event.dart';
+import 'package:ipopi_shoot_flutter/data/bloc/calendar/calendar_bloc.dart';
+import 'package:ipopi_shoot_flutter/data/bloc/calendar/calendar_event.dart';
+import 'package:ipopi_shoot_flutter/data/bloc/expense/expense_bloc.dart';
+import 'package:ipopi_shoot_flutter/data/bloc/expense/expense_event.dart';
+import 'package:ipopi_shoot_flutter/data/bloc/notification/notification_bloc.dart';
 import 'package:ipopi_shoot_flutter/data/bloc/user/user_bloc.dart';
+import 'package:ipopi_shoot_flutter/data/models/calendar_event_model.dart';
+import 'package:ipopi_shoot_flutter/data/models/expense_model.dart';
+import 'package:ipopi_shoot_flutter/data/models/health_status_model.dart';
 import 'package:ipopi_shoot_flutter/data/models/user_model.dart';
 import 'package:ipopi_shoot_flutter/data/services/api_service.dart';
 import 'package:ipopi_shoot_flutter/views/auth/login_screen.dart';
+import 'package:ipopi_shoot_flutter/views/shell/tabs/home_tab.dart';
 import 'package:ipopi_shoot_flutter/views/shell/widgets/create_user_sheet.dart';
 import 'package:ipopi_shoot_flutter/views/widgets/app_bottom_nav_bar.dart';
 import 'package:ipopi_shoot_flutter/views/widgets/app_button.dart';
@@ -33,11 +43,36 @@ class _DelayedFakeApiService extends ApiService {
         );
 
   @override
+  Future<String?> getToken() async => 'fake_jwt_token';
+
+  @override
+  Future<HealthStatusModel> checkHealth() async {
+    return const HealthStatusModel(
+      success: true,
+      status: 'ok',
+      database: 'connected',
+    );
+  }
+
+  @override
+  Future<UserModel> getMe() async {
+    return const UserModel(
+      id: 'hr_1',
+      name: 'Priya HR',
+      email: 'hr@ipopi.com',
+      role: AppRoles.hr,
+      designation: AppDesignations.hr,
+      isActive: true,
+    );
+  }
+
+  @override
   Future<UserModel> createTeamMember({
     required String name,
     required String email,
     required String password,
     String? phone,
+    String? designation,
     String? teamLeaderId,
   }) {
     return createCompleter.future;
@@ -46,6 +81,7 @@ class _DelayedFakeApiService extends ApiService {
   @override
   Future<List<UserModel>> listUsers({
     String? role,
+    String? designation,
     bool? isActive,
     String? teamLeaderId,
   }) async {
@@ -55,9 +91,95 @@ class _DelayedFakeApiService extends ApiService {
         name: 'Aman Verma',
         email: 'aman@ipopi.com',
         role: AppRoles.teamMember,
+        designation: AppDesignations.photographer,
         isActive: true,
       ),
     ];
+  }
+
+  @override
+  Future<ExpensesPageResult> listExpenses({
+    String? status,
+    String? category,
+    String? designation,
+    String? userId,
+    String? shootEventId,
+    DateTime? from,
+    DateTime? to,
+    String? search,
+    int page = 1,
+    int limit = 30,
+  }) async {
+    final sample = ExpenseModel(
+      id: 'exp_1',
+      userId: '1',
+      user: const ExpenseUserSummary(
+        id: '1',
+        name: 'Aman Verma',
+        email: 'aman@ipopi.com',
+        role: AppRoles.teamMember,
+        designation: AppDesignations.photographer,
+      ),
+      userDesignation: AppDesignations.photographer,
+      title: 'Studio Cab & Equipment Transport',
+      category: ExpenseConstants.catTravel,
+      amount: 1850,
+      currency: 'INR',
+      expenseDate: DateTime(2026, 12, 10, 10, 0),
+      status: ExpenseConstants.statusPending,
+    );
+    return ExpensesPageResult(expenses: [sample], total: 1);
+  }
+
+  @override
+  Future<ExpenseSummaryModel> getExpenseSummary({
+    String? category,
+    String? designation,
+    String? userId,
+    String? shootEventId,
+    DateTime? from,
+    DateTime? to,
+  }) async {
+    return const ExpenseSummaryModel(
+      totals: ExpenseAggregateStats(
+        totalAmount: 5850,
+        approvedAmount: 4000,
+        pendingAmount: 1850,
+        totalCount: 2,
+        approvedCount: 1,
+        pendingCount: 1,
+      ),
+    );
+  }
+
+  @override
+  Future<CalendarEventsResult> listCalendarEvents({
+    DateTime? from,
+    DateTime? to,
+    String? eventType,
+    String? status,
+    String? priority,
+    String? assigneeId,
+    String? search,
+  }) async {
+    final now = DateTime.now();
+    final event = CalendarEventModel(
+      id: 'evt_1',
+      title: 'Bridal Jewelry Campaign Shoot',
+      description: 'Main studio floor',
+      eventType: CalendarConstants.typeShoot,
+      status: CalendarConstants.statusInProgress,
+      priority: CalendarConstants.priorityHigh,
+      startAt: now,
+      endAt: now.add(const Duration(hours: 3)),
+      isAllDay: false,
+      timezone: 'Asia/Kolkata',
+      location: 'Mysore Studio A',
+      color: '#4285F4',
+      assignees: const [],
+      reminders: const [],
+    );
+    return CalendarEventsResult(events: [event], timeline: const {});
   }
 }
 
@@ -183,7 +305,7 @@ void main() {
     expect(find.byType(AppBar), findsNothing);
   });
 
-  testWidgets('AppBottomNavBar switches tabs smoothly', (tester) async {
+  testWidgets('AppBottomNavBar switches 5 tabs smoothly', (tester) async {
     int selected = 0;
 
     await tester.pumpWidget(
@@ -210,6 +332,11 @@ void main() {
                     activeIcon: Icons.videocam_rounded,
                   ),
                   AppBottomNavItem(
+                    label: 'Expenses',
+                    icon: Icons.receipt_long_outlined,
+                    activeIcon: Icons.receipt_long_rounded,
+                  ),
+                  AppBottomNavItem(
                     label: 'Team',
                     icon: Icons.groups_2_outlined,
                     activeIcon: Icons.groups_2_rounded,
@@ -227,7 +354,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('Team'));
+    await tester.tap(find.text('Expenses'));
     await tester.pumpAndSettle();
     expect(selected, 2);
   });
@@ -280,12 +407,10 @@ void main() {
     await tester.tap(find.text('Create Member'));
     await tester.pump();
 
-    // Sheet stays open and displays "Creating..." + spinner in button
     expect(find.text('Add Team Member'), findsOneWidget);
     expect(find.text('Creating...'), findsOneWidget);
     expect(find.byType(AppLoader), findsOneWidget);
 
-    // Resolve the API call -> sheet closes cleanly
     fakeService.createCompleter.complete(
       const UserModel(
         id: '1',
@@ -298,5 +423,79 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Add Team Member'), findsNothing);
+  });
+
+  testWidgets(
+      'Refactored HomeTab Dashboard renders Pending Approvals with Approve/Reject and Active Shoots',
+      (tester) async {
+    final fakeService = _DelayedFakeApiService();
+    final authBloc = AuthBloc(apiService: fakeService)
+      ..add(const AuthSessionCheckRequested());
+    final userBloc = UserBloc(apiService: fakeService);
+    final calendarBloc = CalendarBloc(apiService: fakeService)
+      ..add(const CalendarEventsFetchRequested(silent: true));
+    final expenseBloc = ExpenseBloc(apiService: fakeService)
+      ..add(const ExpensesFetchRequested(silent: true));
+    final notifBloc = NotificationBloc(apiService: fakeService);
+
+    addTearDown(authBloc.close);
+    addTearDown(userBloc.close);
+    addTearDown(calendarBloc.close);
+    addTearDown(expenseBloc.close);
+    addTearDown(notifBloc.close);
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthBloc>.value(value: authBloc),
+          BlocProvider<UserBloc>.value(value: userBloc),
+          BlocProvider<CalendarBloc>.value(value: calendarBloc),
+          BlocProvider<ExpenseBloc>.value(value: expenseBloc),
+          BlocProvider<NotificationBloc>.value(value: notifBloc),
+        ],
+        child: MaterialApp(
+          theme: AppTextThemes.lightTheme,
+          home: AppScaffold(
+            title: 'IPOPI Shoot',
+            body: HomeTab(onNavigateTab: (_) {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome, Priya HR'), findsOneWidget);
+    expect(find.text('Submit Expense'), findsNothing);
+
+    await tester.scrollUntilVisible(
+      find.text('Studio Cab & Equipment Transport'),
+      200,
+    );
+    expect(find.text('Studio Cab & Equipment Transport'), findsOneWidget);
+    expect(find.text('Approve'), findsOneWidget);
+    expect(find.text('Reject'), findsOneWidget);
+
+    // Open Reject & Approve dialogs to ensure zero RenderFlex overflow
+    await tester.ensureVisible(find.text('Reject'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reject'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reject Expense'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Approve'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Approve'));
+    await tester.pumpAndSettle();
+    expect(find.text('Approve Expense?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Bridal Jewelry Campaign Shoot'),
+      250,
+    );
+    expect(find.text('Bridal Jewelry Campaign Shoot'), findsOneWidget);
   });
 }

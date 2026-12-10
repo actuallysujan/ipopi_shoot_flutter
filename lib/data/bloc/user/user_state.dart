@@ -7,6 +7,7 @@ class UserState extends Equatable {
   final String? processingUserId;
   final List<UserModel> users;
   final String? selectedRoleFilter;
+  final String? selectedDesignationFilter;
   final bool? selectedActiveFilter;
   final String? errorMessage;
   final String? successMessage;
@@ -17,6 +18,7 @@ class UserState extends Equatable {
     this.processingUserId,
     this.users = const [],
     this.selectedRoleFilter,
+    this.selectedDesignationFilter,
     this.selectedActiveFilter,
     this.errorMessage,
     this.successMessage,
@@ -30,6 +32,8 @@ class UserState extends Equatable {
     List<UserModel>? users,
     String? selectedRoleFilter,
     bool clearRoleFilter = false,
+    String? selectedDesignationFilter,
+    bool clearDesignationFilter = false,
     bool? selectedActiveFilter,
     bool clearActiveFilter = false,
     String? errorMessage,
@@ -47,6 +51,9 @@ class UserState extends Equatable {
       selectedRoleFilter: clearRoleFilter
           ? null
           : (selectedRoleFilter ?? this.selectedRoleFilter),
+      selectedDesignationFilter: clearDesignationFilter
+          ? null
+          : (selectedDesignationFilter ?? this.selectedDesignationFilter),
       selectedActiveFilter: clearActiveFilter
           ? null
           : (selectedActiveFilter ?? this.selectedActiveFilter),
@@ -63,6 +70,7 @@ class UserState extends Equatable {
         processingUserId,
         users,
         selectedRoleFilter,
+        selectedDesignationFilter,
         selectedActiveFilter,
         errorMessage,
         successMessage,

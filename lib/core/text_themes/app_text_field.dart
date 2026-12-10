@@ -207,7 +207,16 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
   }
 }
 
-enum AppFieldType { text, password, email, phone, number, multiline, date }
+enum AppFieldType {
+  text,
+  password,
+  email,
+  phone,
+  number,
+  decimal,
+  multiline,
+  date,
+}
 
 /// Unified reusable text input field supporting standard & pill styles,
 /// password visibility toggling, smart keyboard/formatter presets, and validation.
@@ -460,6 +469,8 @@ class _AppTextFieldState extends State<AppTextField> {
         ];
       case AppFieldType.number:
         return [FilteringTextInputFormatter.digitsOnly];
+      case AppFieldType.decimal:
+        return [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))];
       default:
         return null;
     }
@@ -505,6 +516,8 @@ class _AppTextFieldState extends State<AppTextField> {
         return TextInputType.phone;
       case AppFieldType.number:
         return TextInputType.number;
+      case AppFieldType.decimal:
+        return const TextInputType.numberWithOptions(decimal: true);
       case AppFieldType.multiline:
         return TextInputType.multiline;
       case AppFieldType.date:

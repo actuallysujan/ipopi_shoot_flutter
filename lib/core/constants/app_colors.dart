@@ -39,6 +39,8 @@ class AppColors {
   // Role Accent Colors
   static const Color superAdminBadge = Color(0xFF7C3AED);
   static const Color superAdminBg = Color(0xFFF5F3FF);
+  static const Color hrBadge = Color(0xFFDB2777);
+  static const Color hrBg = Color(0xFFFDF2F8);
   static const Color teamLeaderBadge = Color(0xFF0284C7);
   static const Color teamLeaderBg = Color(0xFFF0F9FF);
   static const Color teamMemberBadge = Color(0xFF059669);

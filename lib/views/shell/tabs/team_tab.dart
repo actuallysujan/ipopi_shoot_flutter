@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_sizes.dart';
@@ -17,6 +18,8 @@ import '../../widgets/app_surface_card.dart';
 import '../../widgets/role_badge.dart';
 import '../../widgets/status_pill.dart';
 import '../widgets/create_user_sheet.dart';
+import '../widgets/expense_summary_sheet.dart';
+
 class TeamTab extends StatefulWidget {
   const TeamTab({super.key});
 
@@ -68,6 +71,86 @@ class _TeamTabState extends State<TeamTab> {
     }
   }
 
+  Future<void> _promptChangeDesignation(UserModel target) async {
+    String selected = AppDesignations.all.contains(target.designation)
+        ? target.designation
+        : AppDesignations.other;
+
+    final confirmed = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          return Dialog(
+            insetPadding: AppPadding.symmetric(
+              horizontal: AppSizes.size20,
+              vertical: AppSizes.size24,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: SingleChildScrollView(
+                padding: AppPadding.all(AppSizes.size20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Update Craft • ${target.name}',
+                      style: AppTextThemes.primary18Bold,
+                    ),
+                    AppSizes.heightSpace16,
+                    AppDropdown<String>(
+                      label: 'Designation',
+                      hintText: 'Select designation',
+                      value: selected,
+                      items: AppDesignations.all,
+                      itemLabelBuilder: AppDesignations.label,
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() => selected = val);
+                        }
+                      },
+                    ),
+                    AppSizes.heightSpace20,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.of(dialogContext).pop(),
+                          child: const Text(
+                            'Cancel',
+                            style: AppTextThemes.secondary13Medium,
+                          ),
+                        ),
+                        AppSizes.widthSpace8,
+                        AppButton(
+                          width: 118,
+                          height: AppSizes.buttonHeightSm,
+                          borderRadius: AppSizes.borderRadiusPill,
+                          label: 'Save',
+                          onPressed: () =>
+                              Navigator.of(dialogContext).pop(selected),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (confirmed != null && mounted) {
+      context.read<UserBloc>().add(
+            UserDesignationUpdateRequested(
+              userId: target.id,
+              designation: confirmed,
+            ),
+          );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocSelector<AuthBloc, AuthState, UserModel?>(
@@ -77,15 +160,17 @@ class _TeamTabState extends State<TeamTab> {
           return AppSizes.shrink;
         }
 
-        final canManageUsers =
-            currentUser.role == AppRoles.superAdmin ||
-            currentUser.role == AppRoles.teamLeader;
+        final canViewDirectory =
+            AppRoles.canViewTeamDirectory(currentUser.role);
 
-        if (!canManageUsers) {
+        if (!canViewDirectory) {
           return _TeamMemberAssignedView(user: currentUser);
         }
 
         final isSuperAdmin = currentUser.role == AppRoles.superAdmin;
+        final isHr = currentUser.role == AppRoles.hr;
+        final canCreateOrManageAccounts =
+            AppRoles.canCreateOrManageUsers(currentUser.role);
 
         return BlocBuilder<UserBloc, UserState>(
           builder: (context, state) {
@@ -98,11 +183,12 @@ class _TeamTabState extends State<TeamTab> {
               backgroundColor: AppColors.primaryYellow,
               onRefresh: () async {
                 context.read<UserBloc>().add(
-                  UsersFetchRequested(
-                    role: state.selectedRoleFilter,
-                    isActive: state.selectedActiveFilter,
-                  ),
-                );
+                      UsersFetchRequested(
+                        role: state.selectedRoleFilter,
+                        designation: state.selectedDesignationFilter,
+                        isActive: state.selectedActiveFilter,
+                      ),
+                    );
               },
               child: ValueListenableBuilder<String>(
                 valueListenable: _queryNotifier,
@@ -113,6 +199,9 @@ class _TeamTabState extends State<TeamTab> {
                       : state.users.where((u) {
                           return u.name.toLowerCase().contains(normalized) ||
                               u.email.toLowerCase().contains(normalized) ||
+                              AppDesignations.label(u.designation)
+                                  .toLowerCase()
+                                  .contains(normalized) ||
                               (u.phone?.toLowerCase().contains(normalized) ??
                                   false);
                         }).toList();
@@ -128,64 +217,96 @@ class _TeamTabState extends State<TeamTab> {
                         ),
                         sliver: SliverList.list(
                           children: [
-                            // Action Header
-                            Row(
-                              children: [
-                                if (isSuperAdmin) ...[
+                            // Action Header (Super Admin & Team Leader can create accounts)
+                            if (canCreateOrManageAccounts) ...[
+                              Row(
+                                children: [
+                                  if (isSuperAdmin) ...[
+                                    Expanded(
+                                      child: AppButton(
+                                        height: AppSizes.buttonHeightSm,
+                                        backgroundColor: AppColors.white,
+                                        borderColor: AppColors.border,
+                                        borderRadius: AppSizes.borderRadiusPill,
+                                        icon: const Icon(
+                                          Icons.fact_check_outlined,
+                                          size: AppSizes.size16,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                        label: 'Add HR',
+                                        textStyle: AppTextThemes.primary12Bold,
+                                        onPressed: state.isSubmitting
+                                            ? null
+                                            : () => CreateUserSheet.show(
+                                                  context,
+                                                  targetRole: AppRoles.hr,
+                                                  currentUserRole:
+                                                      currentUser.role,
+                                                  availableLeaders:
+                                                      activeLeaders,
+                                                ),
+                                      ),
+                                    ),
+                                    AppSizes.widthSpace8,
+                                    Expanded(
+                                      child: AppButton(
+                                        height: AppSizes.buttonHeightSm,
+                                        backgroundColor: AppColors.white,
+                                        borderColor: AppColors.border,
+                                        borderRadius: AppSizes.borderRadiusPill,
+                                        icon: const Icon(
+                                          Icons.person_add_alt_1_outlined,
+                                          size: AppSizes.size16,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                        label: 'Add Leader',
+                                        textStyle: AppTextThemes.primary12Bold,
+                                        onPressed: state.isSubmitting
+                                            ? null
+                                            : () => CreateUserSheet.show(
+                                                  context,
+                                                  isCreatingLeader: true,
+                                                  currentUserRole:
+                                                      currentUser.role,
+                                                  availableLeaders:
+                                                      activeLeaders,
+                                                ),
+                                      ),
+                                    ),
+                                    AppSizes.widthSpace8,
+                                  ],
                                   Expanded(
                                     child: AppButton(
                                       height: AppSizes.buttonHeightSm,
-                                      backgroundColor: AppColors.white,
-                                      borderColor: AppColors.border,
                                       borderRadius: AppSizes.borderRadiusPill,
                                       icon: const Icon(
-                                        Icons.person_add_alt_1_outlined,
-                                        size: AppSizes.size18,
+                                        Icons.group_add_outlined,
+                                        size: AppSizes.size16,
                                         color: AppColors.textPrimary,
                                       ),
-                                      label: 'Add Leader',
                                       textStyle: AppTextThemes.primary12Bold,
+                                      label: 'Add Member',
                                       onPressed: state.isSubmitting
                                           ? null
                                           : () => CreateUserSheet.show(
-                                              context,
-                                              isCreatingLeader: true,
-                                              currentUserRole: currentUser.role,
-                                              availableLeaders: activeLeaders,
-                                            ),
+                                                context,
+                                                isCreatingLeader: false,
+                                                currentUserRole:
+                                                    currentUser.role,
+                                                availableLeaders: activeLeaders,
+                                              ),
                                     ),
                                   ),
-                                  AppSizes.widthSpace10,
                                 ],
-                                Expanded(
-                                  child: AppButton(
-                                    height: AppSizes.buttonHeightSm,
-                                    borderRadius: AppSizes.borderRadiusPill,
-                                    icon: const Icon(
-                                      Icons.group_add_outlined,
-                                      size: AppSizes.size18,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                    textStyle: AppTextThemes.primary12Bold,
-                                    label: 'Add Member',
-                                    onPressed: state.isSubmitting
-                                        ? null
-                                        : () => CreateUserSheet.show(
-                                            context,
-                                            isCreatingLeader: false,
-                                            currentUserRole: currentUser.role,
-                                            availableLeaders: activeLeaders,
-                                          ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            AppSizes.heightSpace16,
+                              ),
+                              AppSizes.heightSpace16,
+                            ],
 
                             // Instant Local Search Field
                             AppTextField(
                               controller: _searchCtrl,
-                              hintText: 'Search by name, email, or phone...',
+                              hintText:
+                                  'Search name, email, phone, or craft...',
                               borderRadius: AppSizes.borderRadiusPill,
                               borderColor: AppColors.surfaceSubtle,
                               onChanged: (val) => _queryNotifier.value = val,
@@ -202,42 +323,56 @@ class _TeamTabState extends State<TeamTab> {
                               scrollDirection: Axis.horizontal,
                               child: Row(
                                 children: [
-                                  if (isSuperAdmin) ...[
+                                  if (isSuperAdmin || isHr) ...[
                                     _FilterPill(
                                       label: 'All Roles',
                                       selected:
                                           state.selectedRoleFilter == null,
                                       onTap: () => context.read<UserBloc>().add(
-                                        UsersFetchRequested(
-                                          isActive: state.selectedActiveFilter,
-                                        ),
-                                      ),
+                                            UsersFetchRequested(
+                                              isActive:
+                                                  state.selectedActiveFilter,
+                                            ),
+                                          ),
+                                    ),
+                                    AppSizes.widthSpace8,
+                                    _FilterPill(
+                                      label: 'HR',
+                                      selected: state.selectedRoleFilter ==
+                                          AppRoles.hr,
+                                      onTap: () => context.read<UserBloc>().add(
+                                            UsersFetchRequested(
+                                              role: AppRoles.hr,
+                                              isActive:
+                                                  state.selectedActiveFilter,
+                                            ),
+                                          ),
                                     ),
                                     AppSizes.widthSpace8,
                                     _FilterPill(
                                       label: 'Leaders',
-                                      selected:
-                                          state.selectedRoleFilter ==
+                                      selected: state.selectedRoleFilter ==
                                           AppRoles.teamLeader,
                                       onTap: () => context.read<UserBloc>().add(
-                                        UsersFetchRequested(
-                                          role: AppRoles.teamLeader,
-                                          isActive: state.selectedActiveFilter,
-                                        ),
-                                      ),
+                                            UsersFetchRequested(
+                                              role: AppRoles.teamLeader,
+                                              isActive:
+                                                  state.selectedActiveFilter,
+                                            ),
+                                          ),
                                     ),
                                     AppSizes.widthSpace8,
                                     _FilterPill(
                                       label: 'Members',
-                                      selected:
-                                          state.selectedRoleFilter ==
+                                      selected: state.selectedRoleFilter ==
                                           AppRoles.teamMember,
                                       onTap: () => context.read<UserBloc>().add(
-                                        UsersFetchRequested(
-                                          role: AppRoles.teamMember,
-                                          isActive: state.selectedActiveFilter,
-                                        ),
-                                      ),
+                                            UsersFetchRequested(
+                                              role: AppRoles.teamMember,
+                                              isActive:
+                                                  state.selectedActiveFilter,
+                                            ),
+                                          ),
                                     ),
                                     AppSizes.widthSpace8,
                                   ],
@@ -246,14 +381,15 @@ class _TeamTabState extends State<TeamTab> {
                                     selected:
                                         state.selectedActiveFilter == true,
                                     onTap: () => context.read<UserBloc>().add(
-                                      UsersFetchRequested(
-                                        role: state.selectedRoleFilter,
-                                        isActive:
-                                            state.selectedActiveFilter == true
-                                            ? null
-                                            : true,
-                                      ),
-                                    ),
+                                          UsersFetchRequested(
+                                            role: state.selectedRoleFilter,
+                                            isActive:
+                                                state.selectedActiveFilter ==
+                                                        true
+                                                    ? null
+                                                    : true,
+                                          ),
+                                        ),
                                   ),
                                 ],
                               ),
@@ -279,7 +415,7 @@ class _TeamTabState extends State<TeamTab> {
                                   Icon(
                                     Icons.people_outline_rounded,
                                     size: 44,
-                                    color: AppColors.textMuted,
+                                    color: AppColors.textSecondary,
                                   ),
                                   AppSizes.heightSpace10,
                                   Text(
@@ -311,8 +447,20 @@ class _TeamTabState extends State<TeamTab> {
                               return RepaintBoundary(
                                 child: _UserTileCard(
                                   item: item,
+                                  currentUser: currentUser,
                                   isSelf: isSelf,
                                   isProcessing: isProcessing,
+                                  canManageAccount:
+                                      canCreateOrManageAccounts && !isSelf,
+                                  onChangeDesignation: () =>
+                                      _promptChangeDesignation(item),
+                                  onOpenLedger: () =>
+                                      UserExpenseLedgerSheet.show(
+                                    context,
+                                    userId: item.id,
+                                    userName: item.name,
+                                    currentUser: currentUser,
+                                  ),
                                   onDelete: () => _confirmDeleteUser(item),
                                 ),
                               );
@@ -362,19 +510,30 @@ class _FilterPill extends StatelessWidget {
 
 class _UserTileCard extends StatelessWidget {
   final UserModel item;
+  final UserModel currentUser;
   final bool isSelf;
   final bool isProcessing;
+  final bool canManageAccount;
+  final VoidCallback onChangeDesignation;
+  final VoidCallback onOpenLedger;
   final VoidCallback onDelete;
 
   const _UserTileCard({
     required this.item,
+    required this.currentUser,
     required this.isSelf,
     required this.isProcessing,
+    required this.canManageAccount,
+    required this.onChangeDesignation,
+    required this.onOpenLedger,
     required this.onDelete,
   });
 
   @override
   Widget build(BuildContext context) {
+    final canEditDesignation =
+        AppRoles.canUpdateDesignations(currentUser.role);
+
     return AppSurfaceCard(
       padding: AppPadding.all(AppSizes.size16),
       child: Row(
@@ -401,6 +560,7 @@ class _UserTileCard extends StatelessWidget {
                   children: [
                     Text(item.name, style: AppTextThemes.primary15Medium),
                     RoleBadge(role: item.role, compact: true),
+                    DesignationBadge(designation: item.designation),
                     StatusPill.active(item.isActive),
                   ],
                 ),
@@ -419,28 +579,67 @@ class _UserTileCard extends StatelessWidget {
               ],
             ),
           ),
-          if (!isSelf)
-            isProcessing
-                ? Padding(
-                    padding: AppPadding.all(AppSizes.size8),
-                    child: const AppLoader(
-                      size: AppSizes.size20,
-                      strokeWidth: 2,
+          isProcessing
+              ? Padding(
+                  padding: AppPadding.all(AppSizes.size8),
+                  child: const AppLoader(
+                    size: AppSizes.size20,
+                    strokeWidth: 2,
+                  ),
+                )
+              : PopupMenuButton<String>(
+                  tooltip: 'User Options',
+                  onSelected: (action) {
+                    final bloc = context.read<UserBloc>();
+                    if (action == 'ledger') {
+                      onOpenLedger();
+                    } else if (action == 'designation') {
+                      onChangeDesignation();
+                    } else if (action == 'deactivate') {
+                      bloc.add(UserDeactivateRequested(item.id));
+                    } else if (action == 'activate') {
+                      bloc.add(UserActivateRequested(item.id));
+                    } else if (action == 'delete') {
+                      onDelete();
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'ledger',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.receipt_long_outlined,
+                            size: AppSizes.size18,
+                            color: AppColors.textPrimary,
+                          ),
+                          AppSizes.widthSpace8,
+                          Text(
+                            'View Expense Ledger',
+                            style: AppTextThemes.primary13Medium,
+                          ),
+                        ],
+                      ),
                     ),
-                  )
-                : PopupMenuButton<String>(
-                    tooltip: 'Manage User',
-                    onSelected: (action) {
-                      final bloc = context.read<UserBloc>();
-                      if (action == 'deactivate') {
-                        bloc.add(UserDeactivateRequested(item.id));
-                      } else if (action == 'activate') {
-                        bloc.add(UserActivateRequested(item.id));
-                      } else if (action == 'delete') {
-                        onDelete();
-                      }
-                    },
-                    itemBuilder: (_) => [
+                    if (canEditDesignation)
+                      const PopupMenuItem(
+                        value: 'designation',
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.work_outline_rounded,
+                              size: AppSizes.size18,
+                              color: AppColors.primaryYellowText,
+                            ),
+                            AppSizes.widthSpace8,
+                            Text(
+                              'Update Designation',
+                              style: AppTextThemes.primary13Medium,
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (canManageAccount) ...[
                       if (item.isActive)
                         const PopupMenuItem(
                           value: 'deactivate',
@@ -495,7 +694,8 @@ class _UserTileCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                  ),
+                  ],
+                ),
         ],
       ),
     );
@@ -525,10 +725,19 @@ class _TeamMemberAssignedView extends StatelessWidget {
                     ),
                     AppSizes.heightSpace4,
                     const Text(
-                      'Details of your reporting Team Leader from ipopi-shoot.',
+                      'Details of your craft designation & reporting Team Leader.',
                       style: AppTextThemes.secondary12Regular,
                     ),
-                    AppSizes.heightSpace18,
+                    AppSizes.heightSpace16,
+                    Wrap(
+                      spacing: AppSizes.size8,
+                      runSpacing: AppSizes.size8,
+                      children: [
+                        RoleBadge(role: user.role),
+                        DesignationBadge(designation: user.designation),
+                      ],
+                    ),
+                    AppSizes.heightSpace16,
                     Container(
                       padding: AppPadding.all(),
                       decoration: BoxDecoration(

@@ -33,6 +33,8 @@ class AppBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDense = items.length >= 5;
+
     return RepaintBoundary(
       child: Container(
         decoration: BoxDecoration(
@@ -52,7 +54,7 @@ class AppBottomNavBar extends StatelessWidget {
           top: false,
           child: Padding(
             padding: AppPadding.symmetric(
-              horizontal: AppSizes.size12,
+              horizontal: isDense ? AppSizes.size8 : AppSizes.size12,
               vertical: AppSizes.size8,
             ),
             child: Row(
@@ -78,8 +80,8 @@ class AppBottomNavBar extends StatelessWidget {
                           curve: Curves.easeOutCubic,
                           padding: AppPadding.symmetric(
                             horizontal: isSelected
-                                ? AppSizes.size20
-                                : AppSizes.size12,
+                                ? (isDense ? AppSizes.size14 : AppSizes.size20)
+                                : (isDense ? AppSizes.size8 : AppSizes.size12),
                             vertical: AppSizes.size6,
                           ),
                           decoration: BoxDecoration(
@@ -92,7 +94,7 @@ class AppBottomNavBar extends StatelessWidget {
                           ),
                           child: Icon(
                             isSelected ? item.activeIcon : item.icon,
-                            size: 22,
+                            size: isDense ? 21 : 22,
                             color: isSelected
                                 ? AppColors.textPrimary
                                 : AppColors.textSecondary,

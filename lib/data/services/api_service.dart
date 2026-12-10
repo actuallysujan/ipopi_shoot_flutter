@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/constants/api_endpoints.dart';
@@ -5,6 +6,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/network/api_client.dart';
 import '../models/auth_response_model.dart';
 import '../models/calendar_event_model.dart';
+import '../models/expense_model.dart';
 import '../models/health_status_model.dart';
 import '../models/notification_model.dart';
 import '../models/user_model.dart';
@@ -63,7 +65,7 @@ class ApiService {
   // 2. Auth Endpoints: POST /api/v1/auth/login & GET /api/v1/auth/me
   // ---------------------------------------------------------------------------
 
-  /// Unified login for Super Admin, Team Leader, and Team Member
+  /// Unified login for Super Admin, HR, Team Leader, and Team Member
   Future<AuthResponseModel> login({
     required String email,
     required String password,
@@ -99,22 +101,21 @@ class ApiService {
   // 3. Users Management Endpoints (/api/v1/users)
   // ---------------------------------------------------------------------------
 
-  /// List users (Super Admin sees all with optional filters; Team Leader sees own team)
+  /// List users (Super Admin & HR see all; Team Leader sees own team)
   Future<List<UserModel>> listUsers({
     String? role,
+    String? designation,
     bool? isActive,
     String? teamLeaderId,
   }) async {
-    final queryParams = <String, dynamic>{};
-    if (role != null && role.isNotEmpty) {
-      queryParams['role'] = role;
-    }
-    if (isActive != null) {
-      queryParams['isActive'] = isActive.toString();
-    }
-    if (teamLeaderId != null && teamLeaderId.isNotEmpty) {
-      queryParams['teamLeaderId'] = teamLeaderId;
-    }
+    final queryParams = <String, dynamic>{
+      if (role != null && role.isNotEmpty) 'role': role,
+      if (designation != null && designation.isNotEmpty)
+        'designation': designation,
+      if (isActive != null) 'isActive': isActive.toString(),
+      if (teamLeaderId != null && teamLeaderId.isNotEmpty)
+        'teamLeaderId': teamLeaderId,
+    };
 
     final response = await apiClient.get(
       ApiEndpoints.users,
@@ -126,8 +127,37 @@ class ApiService {
     final rawUsers = (data['users'] as List?) ?? const [];
 
     return rawUsers
-        .map((e) => UserModel.fromJson(Map<String, dynamic>.from(e as Map)))
+        .whereType<Map>()
+        .map((e) => UserModel.fromJson(Map<String, dynamic>.from(e)))
         .toList();
+  }
+
+  /// Create HR user (Super Admin only) — POST /api/v1/users/hr
+  Future<UserModel> createHr({
+    required String name,
+    required String email,
+    required String password,
+    String? phone,
+    String? designation,
+  }) async {
+    final payload = <String, dynamic>{
+      'name': name.trim(),
+      'email': email.trim().toLowerCase(),
+      'password': password.trim(),
+      if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+      if (designation != null && designation.trim().isNotEmpty)
+        'designation': designation.trim(),
+    };
+
+    final response = await apiClient.post(
+      ApiEndpoints.createHr,
+      data: payload,
+    );
+
+    final map = Map<String, dynamic>.from(response.data as Map);
+    final data = Map<String, dynamic>.from((map['data'] as Map?) ?? {});
+    final userMap = Map<String, dynamic>.from((data['user'] as Map?) ?? {});
+    return UserModel.fromJson(userMap);
   }
 
   /// Create Team Leader (Super Admin only) — POST /api/v1/users/team-leaders
@@ -136,12 +166,15 @@ class ApiService {
     required String email,
     required String password,
     String? phone,
+    String? designation,
   }) async {
     final payload = <String, dynamic>{
       'name': name.trim(),
       'email': email.trim().toLowerCase(),
       'password': password.trim(),
       if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+      if (designation != null && designation.trim().isNotEmpty)
+        'designation': designation.trim(),
     };
 
     final response = await apiClient.post(
@@ -161,6 +194,7 @@ class ApiService {
     required String email,
     required String password,
     String? phone,
+    String? designation,
     String? teamLeaderId,
   }) async {
     final payload = <String, dynamic>{
@@ -168,6 +202,8 @@ class ApiService {
       'email': email.trim().toLowerCase(),
       'password': password.trim(),
       if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+      if (designation != null && designation.trim().isNotEmpty)
+        'designation': designation.trim(),
       if (teamLeaderId != null && teamLeaderId.trim().isNotEmpty)
         'teamLeaderId': teamLeaderId.trim(),
     };
@@ -177,6 +213,21 @@ class ApiService {
       data: payload,
     );
 
+    final map = Map<String, dynamic>.from(response.data as Map);
+    final data = Map<String, dynamic>.from((map['data'] as Map?) ?? {});
+    final userMap = Map<String, dynamic>.from((data['user'] as Map?) ?? {});
+    return UserModel.fromJson(userMap);
+  }
+
+  /// Update User Designation — PATCH /api/v1/users/:id/designation
+  Future<UserModel> updateUserDesignation({
+    required String userId,
+    required String designation,
+  }) async {
+    final response = await apiClient.patch(
+      ApiEndpoints.updateUserDesignation(userId),
+      data: {'designation': designation},
+    );
     final map = Map<String, dynamic>.from(response.data as Map);
     final data = Map<String, dynamic>.from((map['data'] as Map?) ?? {});
     final userMap = Map<String, dynamic>.from((data['user'] as Map?) ?? {});
@@ -449,7 +500,10 @@ class ApiService {
       },
     );
     try {
-      await storage.write(key: AppConstants.fcmTokenKey, value: fcmToken.trim());
+      await storage.write(
+        key: AppConstants.fcmTokenKey,
+        value: fcmToken.trim(),
+      );
     } catch (_) {}
   }
 
@@ -494,5 +548,282 @@ class ApiService {
     final response = await apiClient.post(ApiEndpoints.notificationsTestPush);
     final map = Map<String, dynamic>.from(response.data as Map);
     return (map['message'] ?? 'Test notification processed').toString();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. Expenses, Bill Uploads & Approvals Endpoints (/api/v1/expenses)
+  // ---------------------------------------------------------------------------
+
+  /// List expenses — GET /api/v1/expenses
+  Future<ExpensesPageResult> listExpenses({
+    String? status,
+    String? category,
+    String? designation,
+    String? userId,
+    String? shootEventId,
+    DateTime? from,
+    DateTime? to,
+    String? search,
+    int page = 1,
+    int limit = 30,
+  }) async {
+    final queryParams = <String, dynamic>{
+      'page': page,
+      'limit': limit,
+      if (status != null && status.isNotEmpty) 'status': status,
+      if (category != null && category.isNotEmpty) 'category': category,
+      if (designation != null && designation.isNotEmpty)
+        'designation': designation,
+      if (userId != null && userId.isNotEmpty) 'userId': userId,
+      if (shootEventId != null && shootEventId.isNotEmpty)
+        'shootEventId': shootEventId,
+      if (from != null) 'from': from.toUtc().toIso8601String(),
+      if (to != null) 'to': to.toUtc().toIso8601String(),
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+    };
+
+    final response = await apiClient.get(
+      ApiEndpoints.expenses,
+      queryParameters: queryParams,
+    );
+
+    final map = Map<String, dynamic>.from(response.data as Map);
+    final data = Map<String, dynamic>.from((map['data'] as Map?) ?? {});
+    final rawList = (data['expenses'] as List?) ?? const [];
+    final pagination =
+        Map<String, dynamic>.from((data['pagination'] as Map?) ?? {});
+
+    final expenses = rawList
+        .whereType<Map>()
+        .map((e) => ExpenseModel.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+
+    return ExpensesPageResult(
+      expenses: expenses,
+      page: (pagination['page'] as num?)?.toInt() ?? page,
+      limit: (pagination['limit'] as num?)?.toInt() ?? limit,
+      total: (pagination['total'] as num?)?.toInt() ?? expenses.length,
+      totalPages: (pagination['totalPages'] as num?)?.toInt() ?? 1,
+    );
+  }
+
+  /// Aggregated expense tracker — GET /api/v1/expenses/summary
+  Future<ExpenseSummaryModel> getExpenseSummary({
+    String? category,
+    String? designation,
+    String? userId,
+    String? shootEventId,
+    DateTime? from,
+    DateTime? to,
+  }) async {
+    final queryParams = <String, dynamic>{
+      if (category != null && category.isNotEmpty) 'category': category,
+      if (designation != null && designation.isNotEmpty)
+        'designation': designation,
+      if (userId != null && userId.isNotEmpty) 'userId': userId,
+      if (shootEventId != null && shootEventId.isNotEmpty)
+        'shootEventId': shootEventId,
+      if (from != null) 'from': from.toUtc().toIso8601String(),
+      if (to != null) 'to': to.toUtc().toIso8601String(),
+    };
+
+    final response = await apiClient.get(
+      ApiEndpoints.expensesSummary,
+      queryParameters: queryParams.isEmpty ? null : queryParams,
+    );
+
+    final map = Map<String, dynamic>.from(response.data as Map);
+    final data = Map<String, dynamic>.from((map['data'] as Map?) ?? {});
+    return ExpenseSummaryModel.fromJson(data);
+  }
+
+  /// Per-user expense ledger — GET /api/v1/expenses/users/:userId
+  Future<UserExpenseLedgerModel> getUserExpenseLedger(
+    String userId, {
+    String? status,
+    String? category,
+    DateTime? from,
+    DateTime? to,
+  }) async {
+    final queryParams = <String, dynamic>{
+      if (status != null && status.isNotEmpty) 'status': status,
+      if (category != null && category.isNotEmpty) 'category': category,
+      if (from != null) 'from': from.toUtc().toIso8601String(),
+      if (to != null) 'to': to.toUtc().toIso8601String(),
+    };
+
+    final response = await apiClient.get(
+      ApiEndpoints.userExpenseLedger(userId),
+      queryParameters: queryParams.isEmpty ? null : queryParams,
+    );
+
+    final map = Map<String, dynamic>.from(response.data as Map);
+    final data = Map<String, dynamic>.from((map['data'] as Map?) ?? {});
+    return UserExpenseLedgerModel.fromJson(data);
+  }
+
+  /// Get single expense details & bill photo URLs — GET /api/v1/expenses/:id
+  Future<ExpenseModel> getExpenseById(String expenseId) async {
+    final response = await apiClient.get(ApiEndpoints.expenseById(expenseId));
+    final map = Map<String, dynamic>.from(response.data as Map);
+    final data = Map<String, dynamic>.from((map['data'] as Map?) ?? {});
+    final expenseMap =
+        Map<String, dynamic>.from((data['expense'] as Map?) ?? {});
+    return ExpenseModel.fromJson(expenseMap);
+  }
+
+  MultipartFile _toMultipartBill(PickedBillFile bill) {
+    DioMediaType? parsedType;
+    try {
+      parsedType = DioMediaType.parse(bill.mimeType);
+    } catch (_) {
+      parsedType = DioMediaType('image', 'jpeg');
+    }
+    return MultipartFile.fromBytes(
+      bill.bytes,
+      filename: bill.fileName,
+      contentType: parsedType,
+    );
+  }
+
+  /// Submit a new expense with bill photograph(s) — POST /api/v1/expenses (multipart/form-data)
+  Future<ExpenseModel> createExpense({
+    required String title,
+    String? description,
+    String category = ExpenseConstants.catOther,
+    required double amount,
+    String currency = ExpenseConstants.defaultCurrency,
+    DateTime? expenseDate,
+    String timezone = 'Asia/Kolkata',
+    String? shootEventId,
+    String? designation,
+    required List<PickedBillFile> bills,
+  }) async {
+    final formData = FormData.fromMap({
+      'title': title.trim(),
+      if (description != null && description.trim().isNotEmpty)
+        'description': description.trim(),
+      'category': category,
+      'amount': amount.toString(),
+      'currency': currency.trim().toUpperCase(),
+      'expenseDate': (expenseDate ?? DateTime.now()).toUtc().toIso8601String(),
+      'timezone': timezone,
+      if (shootEventId != null && shootEventId.trim().isNotEmpty)
+        'shootEventId': shootEventId.trim(),
+      if (designation != null && designation.trim().isNotEmpty)
+        'designation': designation.trim(),
+      'bills': bills.map(_toMultipartBill).toList(),
+    });
+
+    final response = await apiClient.post(
+      ApiEndpoints.expenses,
+      data: formData,
+      options: Options(
+        contentType: 'multipart/form-data',
+        sendTimeout: const Duration(seconds: 90),
+        receiveTimeout: const Duration(seconds: 90),
+      ),
+    );
+
+    final map = Map<String, dynamic>.from(response.data as Map);
+    final data = Map<String, dynamic>.from((map['data'] as Map?) ?? {});
+    final expenseMap =
+        Map<String, dynamic>.from((data['expense'] as Map?) ?? {});
+    return ExpenseModel.fromJson(expenseMap);
+  }
+
+  /// Update pending/rejected expense or attach/replace bills — PATCH /api/v1/expenses/:id
+  Future<ExpenseModel> updateExpense(
+    String expenseId, {
+    String? title,
+    String? description,
+    String? category,
+    double? amount,
+    String? currency,
+    DateTime? expenseDate,
+    String? timezone,
+    String? shootEventId,
+    List<PickedBillFile>? newBills,
+    bool replaceBills = false,
+  }) async {
+    final fields = <String, dynamic>{
+      if (title != null) 'title': title.trim(),
+      if (description != null) 'description': description.trim(),
+      if (category != null && category.isNotEmpty) 'category': category,
+      if (amount != null) 'amount': amount.toString(),
+      if (currency != null && currency.isNotEmpty)
+        'currency': currency.trim().toUpperCase(),
+      if (expenseDate != null)
+        'expenseDate': expenseDate.toUtc().toIso8601String(),
+      if (timezone != null && timezone.isNotEmpty) 'timezone': timezone,
+      if (shootEventId != null && shootEventId.trim().isNotEmpty)
+        'shootEventId': shootEventId.trim(),
+      if (newBills != null && newBills.isNotEmpty) ...{
+        'replaceBills': replaceBills ? 'true' : 'false',
+        'bills': newBills.map(_toMultipartBill).toList(),
+      },
+    };
+
+    final formData = FormData.fromMap(fields);
+
+    final response = await apiClient.patch(
+      ApiEndpoints.expenseById(expenseId),
+      data: formData,
+      options: Options(
+        contentType: 'multipart/form-data',
+        sendTimeout: const Duration(seconds: 90),
+        receiveTimeout: const Duration(seconds: 90),
+      ),
+    );
+
+    final map = Map<String, dynamic>.from(response.data as Map);
+    final data = Map<String, dynamic>.from((map['data'] as Map?) ?? {});
+    final expenseMap =
+        Map<String, dynamic>.from((data['expense'] as Map?) ?? {});
+    return ExpenseModel.fromJson(expenseMap);
+  }
+
+  /// HR / Super Admin: Approve expense — PATCH /api/v1/expenses/:id/approve
+  Future<ExpenseModel> approveExpense(
+    String expenseId, {
+    String? comment,
+  }) async {
+    final response = await apiClient.patch(
+      ApiEndpoints.approveExpense(expenseId),
+      data: {
+        if (comment != null && comment.trim().isNotEmpty)
+          'comment': comment.trim(),
+      },
+    );
+    final map = Map<String, dynamic>.from(response.data as Map);
+    final data = Map<String, dynamic>.from((map['data'] as Map?) ?? {});
+    final expenseMap =
+        Map<String, dynamic>.from((data['expense'] as Map?) ?? {});
+    return ExpenseModel.fromJson(expenseMap);
+  }
+
+  /// HR / Super Admin: Reject expense — PATCH /api/v1/expenses/:id/reject
+  Future<ExpenseModel> rejectExpense(
+    String expenseId, {
+    required String reason,
+  }) async {
+    final response = await apiClient.patch(
+      ApiEndpoints.rejectExpense(expenseId),
+      data: {'reason': reason.trim()},
+    );
+    final map = Map<String, dynamic>.from(response.data as Map);
+    final data = Map<String, dynamic>.from((map['data'] as Map?) ?? {});
+    final expenseMap =
+        Map<String, dynamic>.from((data['expense'] as Map?) ?? {});
+    return ExpenseModel.fromJson(expenseMap);
+  }
+
+  /// Delete expense — DELETE /api/v1/expenses/:id
+  Future<String> deleteExpense(String expenseId) async {
+    final response = await apiClient.delete(
+      ApiEndpoints.expenseById(expenseId),
+    );
+    final map = Map<String, dynamic>.from(response.data as Map);
+    return (map['message'] ?? 'Expense deleted successfully').toString();
   }
 }
