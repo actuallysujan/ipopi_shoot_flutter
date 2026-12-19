@@ -153,7 +153,7 @@ class _ExpensesTabState extends State<ExpensesTab> {
                                         ),
                                       ),
                                       AppButton(
-                                        width: 132,
+                                        width: 130,
                                         height: 36,
                                         borderRadius: AppSizes.borderRadiusPill,
                                         backgroundColor: AppColors.fieldFill,

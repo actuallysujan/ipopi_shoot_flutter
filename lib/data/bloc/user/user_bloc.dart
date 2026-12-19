@@ -10,6 +10,8 @@ class UserBloc extends Bloc<UserEvent, UserState> {
 
   UserBloc({required this.apiService}) : super(const UserState()) {
     on<UsersFetchRequested>(_onFetchUsers);
+    on<TrackedLocationsFetchRequested>(_onFetchTrackedLocations);
+    on<MyLocationStatusUpdateRequested>(_onUpdateMyLocationStatus);
     on<HrUserCreateRequested>(_onCreateHrUser);
     on<TeamLeaderCreateRequested>(_onCreateTeamLeader);
     on<TeamMemberCreateRequested>(_onCreateTeamMember);
@@ -50,6 +52,89 @@ class UserBloc extends Bloc<UserEvent, UserState> {
       emit(
         state.copyWith(
           isLoading: false,
+          errorMessage: e.toString(),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onFetchTrackedLocations(
+    TrackedLocationsFetchRequested event,
+    Emitter<UserState> emit,
+  ) async {
+    emit(
+      state.copyWith(
+        isLoadingLocations: !event.silent,
+        selectedPresenceFilter: event.presenceStatus,
+        clearPresenceFilter: event.presenceStatus == null,
+        clearError: true,
+      ),
+    );
+
+    try {
+      final tracked = await apiService.trackUserLocations(
+        role: event.role,
+        designation: event.designation,
+        presenceStatus: event.presenceStatus,
+        shootEventId: event.shootEventId,
+      );
+      emit(
+        state.copyWith(
+          isLoadingLocations: false,
+          trackedUsers: tracked,
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          isLoadingLocations: false,
+          errorMessage: event.silent ? null : e.toString(),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onUpdateMyLocationStatus(
+    MyLocationStatusUpdateRequested event,
+    Emitter<UserState> emit,
+  ) async {
+    emit(
+      state.copyWith(
+        isSubmitting: true,
+        clearError: true,
+        clearSuccess: true,
+      ),
+    );
+
+    try {
+      final updatedMe = await apiService.updateMyLocationAndStatus(
+        locationName: event.locationName,
+        latitude: event.latitude,
+        longitude: event.longitude,
+        status: event.status,
+        shootEventId: event.shootEventId,
+        sitePhotos: event.sitePhotos,
+      );
+
+      final updatedTracked = state.trackedUsers
+          .map((u) => u.id == updatedMe.id ? updatedMe : u)
+          .toList();
+      final updatedUsers = state.users
+          .map((u) => u.id == updatedMe.id ? updatedMe : u)
+          .toList();
+
+      emit(
+        state.copyWith(
+          isSubmitting: false,
+          trackedUsers: updatedTracked,
+          users: updatedUsers,
+          successMessage: 'Location and live status updated successfully',
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          isSubmitting: false,
           errorMessage: e.toString(),
         ),
       );
@@ -170,7 +255,7 @@ class UserBloc extends Bloc<UserEvent, UserState> {
         state.copyWith(
           isSubmitting: false,
           users: refreshed,
-          successMessage: 'Team Member "${created.name}" created successfully',
+          successMessage: 'User "${created.name}" created successfully',
         ),
       );
     } catch (e) {

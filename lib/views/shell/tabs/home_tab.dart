@@ -35,10 +35,13 @@ import '../widgets/expense_form_sheet.dart';
 import '../widgets/expense_review_dialogs.dart';
 import '../widgets/expense_summary_sheet.dart';
 import '../widgets/expense_tile_card.dart';
+import '../widgets/site_check_in_sheet.dart';
 
-/// Refactored Live Dashboard integrating `ipopi-shoot` Pending Approvals
-/// (`/api/v1/expenses` & `/api/v1/expenses/summary`), Upcoming & Active Shoots
-/// (`/api/v1/calendar/events`), and Role-Aware Team & Quick Actions.
+/// Live Role-Aware Dashboard strictly adhering to the `ipopi-shoot` RBAC Matrix:
+/// - **Super-Admin**: Full access across users, shoots, site check-ins & expense approvals.
+/// - **Team Leader**: Add users, schedule shoots, view added users' expenses & shoot site check-in photos/locations (cannot approve bills or deactivate/delete users).
+/// - **HR**: Approve expenses, view team data & shoot site check-ins (cannot schedule shoots or add expenses).
+/// - **User (`team_member`)**: View own shoots, confirm shoot location & mandatory site photo when assigned a shoot, submit expenses (cannot schedule shoots or approve bills).
 class HomeTab extends StatelessWidget {
   final ValueChanged<int> onNavigateTab;
   final ValueChanged<String?>? onOpenExpensesWithStatus;
@@ -81,7 +84,6 @@ class HomeTab extends StatelessWidget {
       return activeOrUpcoming;
     }
 
-    // Fallback to most recent scheduled/in_progress events if all are older
     return allEvents
         .where(
           (e) =>
@@ -102,10 +104,13 @@ class HomeTab extends StatelessWidget {
 
         final isSuperAdmin = user.role == AppRoles.superAdmin;
         final isHr = user.role == AppRoles.hr;
+        final isTeamLeader = user.role == AppRoles.teamLeader;
+        final isTeamMember = user.role == AppRoles.teamMember;
+        final canScheduleShoots = AppRoles.canScheduleShoots(user.role);
+        final canUpdateShootStatus = AppRoles.canUpdateShootStatus(user.role);
+        final canCheckIn = AppRoles.canCheckInAtShootSite(user.role);
         final canReviewExpenses = AppRoles.canReviewExpenses(user.role);
-        final canSubmitExpenses = AppRoles.canSubmitExpenses(user.role);
         final canViewDirectory = AppRoles.canViewTeamDirectory(user.role);
-        final canCreateUsers = AppRoles.canCreateOrManageUsers(user.role);
 
         return RefreshIndicator(
           color: AppColors.textPrimary,
@@ -175,13 +180,19 @@ class HomeTab extends StatelessWidget {
                           )
                           .toList();
 
+                      final assignedActiveShoots = isSuperAdmin
+                          ? featuredShoots
+                          : featuredShoots
+                              .where((s) => s.isAssignedTo(user.id))
+                              .toList();
+
                       return CustomScrollView(
                         slivers: [
                           SliverPadding(
                             padding: AppPadding.all(AppSizes.size20),
                             sliver: SliverList.list(
                               children: [
-                                // 1. Welcome & Workspace Status Hero Card
+                                // 1. Welcome & Identity Hero Card
                                 AppSurfaceCard(
                                   child: Column(
                                     crossAxisAlignment:
@@ -194,9 +205,11 @@ class HomeTab extends StatelessWidget {
                                             WrapCrossAlignment.center,
                                         children: [
                                           RoleBadge(role: user.role),
-                                          DesignationBadge(
-                                            designation: user.designation,
-                                          ),
+                                          if (user.designation != null &&
+                                              user.designation!.isNotEmpty)
+                                            DesignationBadge(
+                                              designation: user.designation,
+                                            ),
                                           if (pendingCount > 0)
                                             StatusPill(
                                               label:
@@ -264,7 +277,74 @@ class HomeTab extends StatelessWidget {
                                 ),
                                 AppSizes.heightSpace12,
 
-                                // 2. Live 2x2 KPI Overview Grid (Approvals & Shoots)
+                                // 2. Shoot-Scoped Mandatory Location & Photo Check-In Banner
+                                // ONLY shown when an assigned User actually has an active/scheduled shoot
+                                if (isTeamMember &&
+                                    assignedActiveShoots.isNotEmpty) ...[
+                                  AppSurfaceCard(
+                                    padding: AppPadding.all(AppSizes.size16),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 40,
+                                          height: 40,
+                                          decoration: BoxDecoration(
+                                            color: AppColors.primaryYellowLight,
+                                            borderRadius: BorderRadius.circular(
+                                              AppSizes.borderRadiusMd,
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.add_a_photo_outlined,
+                                            size: AppSizes.size20,
+                                            color: AppColors.primaryYellowText,
+                                          ),
+                                        ),
+                                        AppSizes.widthSpace12,
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              const Text(
+                                                'Assigned Shoot • Confirm Location & Photo',
+                                                style:
+                                                    AppTextThemes.primary14Bold,
+                                              ),
+                                              AppSizes.heightSpace2,
+                                              Text(
+                                                'Mandatory site photo & location required for "${assignedActiveShoots.first.title}"',
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: AppTextThemes
+                                                    .secondary12Regular,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        AppSizes.widthSpace8,
+                                        AppButton(
+                                          width: 108,
+                                          height: 36,
+                                          borderRadius:
+                                              AppSizes.borderRadiusPill,
+                                          textStyle:
+                                              AppTextThemes.primary12Bold,
+                                          label: 'Check In',
+                                          onPressed: () =>
+                                              SiteCheckInSheet.show(
+                                            context,
+                                            candidateShoots:
+                                                assignedActiveShoots,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  AppSizes.heightSpace12,
+                                ],
+
+                                // 3. Live 2x2 KPI Overview Grid
                                 Row(
                                   children: [
                                     Expanded(
@@ -331,10 +411,10 @@ class HomeTab extends StatelessWidget {
                                           ? _DashboardKpiCard(
                                               label: isSuperAdmin || isHr
                                                   ? 'Active Crew'
-                                                  : 'My Team',
+                                                  : 'Added Users',
                                               value: '$activeCrewCount',
                                               subtitle:
-                                                  '${users.length} total directory',
+                                                  '${users.length} total in directory',
                                               icon: Icons.groups_2_outlined,
                                               accentColor:
                                                   AppColors.teamLeaderBadge,
@@ -360,7 +440,7 @@ class HomeTab extends StatelessWidget {
                                 ),
                                 AppSizes.heightSpace14,
 
-                                // 3. Quick Actions Card
+                                // 4. Strictly Role-Scoped Quick Actions Card
                                 AppSurfaceCard(
                                   child: Column(
                                     crossAxisAlignment:
@@ -372,87 +452,59 @@ class HomeTab extends StatelessWidget {
                                       ),
                                       AppSizes.heightSpace4,
                                       Text(
-                                        canSubmitExpenses
-                                            ? 'Schedule shoots, upload expense bills, or manage crew.'
-                                            : 'Schedule shoots, review pending approvals, or manage crew.',
+                                        AppRoles.subtitle(user.role),
                                         style: AppTextThemes.secondary12Regular,
                                       ),
                                       AppSizes.heightSpace14,
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: AppButton(
-                                              label: 'Schedule Shoot',
-                                              height: AppSizes.buttonHeightSm,
-                                              textStyle:
-                                                  AppTextThemes.primary12Bold,
-                                              icon: const Icon(
-                                                Icons.videocam_outlined,
-                                                size: AppSizes.size16,
-                                                color: AppColors.textPrimary,
-                                              ),
-                                              onPressed: () =>
-                                                  EventFormSheet.show(
-                                                context,
-                                                currentUser: user,
-                                                assignableUsers: users,
+
+                                      // SUPER-ADMIN Quick Actions (Full System Access)
+                                      if (isSuperAdmin) ...[
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: AppButton(
+                                                label: 'Schedule Shoot',
+                                                height: AppSizes.buttonHeightSm,
+                                                textStyle:
+                                                    AppTextThemes.primary12Bold,
+                                                icon: const Icon(
+                                                  Icons.videocam_outlined,
+                                                  size: AppSizes.size16,
+                                                  color: AppColors.textPrimary,
+                                                ),
+                                                onPressed: () =>
+                                                    EventFormSheet.show(
+                                                  context,
+                                                  currentUser: user,
+                                                  assignableUsers: users,
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                          AppSizes.widthSpace10,
-                                          Expanded(
-                                            child: canSubmitExpenses
-                                                ? AppButton(
-                                                    label: 'Submit Expense',
-                                                    height:
-                                                        AppSizes.buttonHeightSm,
-                                                    textStyle: AppTextThemes
-                                                        .primary12Bold,
-                                                    backgroundColor:
-                                                        AppColors.white,
-                                                    borderColor:
-                                                        AppColors.border,
-                                                    icon: const Icon(
-                                                      Icons
-                                                          .add_a_photo_outlined,
-                                                      size: AppSizes.size16,
-                                                      color:
-                                                          AppColors.textPrimary,
-                                                    ),
-                                                    onPressed: () =>
-                                                        ExpenseFormSheet.show(
-                                                      context,
-                                                      currentUser: user,
-                                                    ),
-                                                  )
-                                                : AppButton(
-                                                    label: 'Review Pending',
-                                                    height:
-                                                        AppSizes.buttonHeightSm,
-                                                    textStyle: AppTextThemes
-                                                        .primary12Bold,
-                                                    backgroundColor:
-                                                        AppColors.white,
-                                                    borderColor:
-                                                        AppColors.border,
-                                                    icon: const Icon(
-                                                      Icons
-                                                          .pending_actions_rounded,
-                                                      size: AppSizes.size16,
-                                                      color:
-                                                          AppColors.textPrimary,
-                                                    ),
-                                                    onPressed: () =>
-                                                        _navigateToExpenses(
-                                                      ExpenseConstants
-                                                          .statusPending,
-                                                    ),
-                                                  ),
-                                          ),
-                                        ],
-                                      ),
-                                      AppSizes.heightSpace10,
-                                      if (isSuperAdmin)
+                                            AppSizes.widthSpace10,
+                                            Expanded(
+                                              child: AppButton(
+                                                label: 'Submit Expense',
+                                                height: AppSizes.buttonHeightSm,
+                                                textStyle:
+                                                    AppTextThemes.primary12Bold,
+                                                backgroundColor:
+                                                    AppColors.white,
+                                                borderColor: AppColors.border,
+                                                icon: const Icon(
+                                                  Icons.add_a_photo_outlined,
+                                                  size: AppSizes.size16,
+                                                  color: AppColors.textPrimary,
+                                                ),
+                                                onPressed: () =>
+                                                    ExpenseFormSheet.show(
+                                                  context,
+                                                  currentUser: user,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        AppSizes.heightSpace10,
                                         Row(
                                           children: [
                                             Expanded(
@@ -531,8 +583,52 @@ class HomeTab extends StatelessWidget {
                                               ),
                                             ),
                                           ],
-                                        )
-                                      else if (isHr)
+                                        ),
+                                      ]
+                                      // HR Quick Actions (NO Schedule Shoot, NO Submit Expense)
+                                      else if (isHr) ...[
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: AppButton(
+                                                label: 'Review Pending',
+                                                height: AppSizes.buttonHeightSm,
+                                                textStyle:
+                                                    AppTextThemes.primary12Bold,
+                                                icon: const Icon(
+                                                  Icons.pending_actions_rounded,
+                                                  size: AppSizes.size16,
+                                                  color: AppColors.textPrimary,
+                                                ),
+                                                onPressed: () =>
+                                                    _navigateToExpenses(
+                                                  ExpenseConstants
+                                                      .statusPending,
+                                                ),
+                                              ),
+                                            ),
+                                            AppSizes.widthSpace10,
+                                            Expanded(
+                                              child: AppButton(
+                                                label: 'View Shoots',
+                                                height: AppSizes.buttonHeightSm,
+                                                textStyle:
+                                                    AppTextThemes.primary12Bold,
+                                                backgroundColor:
+                                                    AppColors.white,
+                                                borderColor: AppColors.border,
+                                                icon: const Icon(
+                                                  Icons.videocam_outlined,
+                                                  size: AppSizes.size16,
+                                                  color: AppColors.textPrimary,
+                                                ),
+                                                onPressed: () =>
+                                                    onNavigateTab(1),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        AppSizes.heightSpace10,
                                         Row(
                                           children: [
                                             Expanded(
@@ -576,10 +672,32 @@ class HomeTab extends StatelessWidget {
                                               ),
                                             ),
                                           ],
-                                        )
-                                      else if (canCreateUsers)
+                                        ),
+                                      ]
+                                      // TEAM LEADER Quick Actions (Add Users, Schedule Shoots, View Shoots & Site Photos, Submit Expense)
+                                      else if (isTeamLeader) ...[
                                         Row(
                                           children: [
+                                            Expanded(
+                                              child: AppButton(
+                                                label: 'Schedule Shoot',
+                                                height: AppSizes.buttonHeightSm,
+                                                textStyle:
+                                                    AppTextThemes.primary12Bold,
+                                                icon: const Icon(
+                                                  Icons.videocam_outlined,
+                                                  size: AppSizes.size16,
+                                                  color: AppColors.textPrimary,
+                                                ),
+                                                onPressed: () =>
+                                                    EventFormSheet.show(
+                                                  context,
+                                                  currentUser: user,
+                                                  assignableUsers: users,
+                                                ),
+                                              ),
+                                            ),
+                                            AppSizes.widthSpace10,
                                             Expanded(
                                               child: AppButton(
                                                 label: 'Add Member',
@@ -587,7 +705,7 @@ class HomeTab extends StatelessWidget {
                                                 textStyle:
                                                     AppTextThemes.primary12Bold,
                                                 backgroundColor:
-                                                    AppColors.fieldFill,
+                                                    AppColors.white,
                                                 borderColor: AppColors.border,
                                                 icon: const Icon(
                                                   Icons.group_add_outlined,
@@ -604,31 +722,9 @@ class HomeTab extends StatelessWidget {
                                                 ),
                                               ),
                                             ),
-                                            AppSizes.widthSpace10,
-                                            Expanded(
-                                              child: AppButton(
-                                                label: 'Crew Ledger',
-                                                height: AppSizes.buttonHeightSm,
-                                                textStyle:
-                                                    AppTextThemes.primary12Bold,
-                                                backgroundColor:
-                                                    AppColors.fieldFill,
-                                                borderColor: AppColors.border,
-                                                icon: const Icon(
-                                                  Icons.analytics_outlined,
-                                                  size: AppSizes.size16,
-                                                  color: AppColors.textPrimary,
-                                                ),
-                                                onPressed: () =>
-                                                    ExpenseSummarySheet.show(
-                                                  context,
-                                                  currentUser: user,
-                                                ),
-                                              ),
-                                            ),
                                           ],
-                                        )
-                                      else
+                                        ),
+                                        AppSizes.heightSpace10,
                                         Row(
                                           children: [
                                             Expanded(
@@ -652,7 +748,7 @@ class HomeTab extends StatelessWidget {
                                             AppSizes.widthSpace10,
                                             Expanded(
                                               child: AppButton(
-                                                label: 'My Expenses',
+                                                label: 'Submit Expense',
                                                 height: AppSizes.buttonHeightSm,
                                                 textStyle:
                                                     AppTextThemes.primary12Bold,
@@ -660,26 +756,151 @@ class HomeTab extends StatelessWidget {
                                                     AppColors.fieldFill,
                                                 borderColor: AppColors.border,
                                                 icon: const Icon(
-                                                  Icons.receipt_long_outlined,
+                                                  Icons.add_a_photo_outlined,
                                                   size: AppSizes.size16,
                                                   color: AppColors.textPrimary,
                                                 ),
                                                 onPressed: () =>
-                                                    _navigateToExpenses(null),
+                                                    ExpenseFormSheet.show(
+                                                  context,
+                                                  currentUser: user,
+                                                ),
                                               ),
                                             ),
                                           ],
                                         ),
+                                      ]
+                                      // USER (team_member) Quick Actions:
+                                      // Site Check-In & Photo ONLY when assigned an active shoot!
+                                      else ...[
+                                        if (assignedActiveShoots
+                                            .isNotEmpty) ...[
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: AppButton(
+                                                  label: 'Site Check-In',
+                                                  height:
+                                                      AppSizes.buttonHeightSm,
+                                                  textStyle: AppTextThemes
+                                                      .primary12Bold,
+                                                  icon: const Icon(
+                                                    Icons
+                                                        .add_location_alt_outlined,
+                                                    size: AppSizes.size16,
+                                                    color:
+                                                        AppColors.textPrimary,
+                                                  ),
+                                                  onPressed: () =>
+                                                      SiteCheckInSheet.show(
+                                                    context,
+                                                    candidateShoots:
+                                                        assignedActiveShoots,
+                                                  ),
+                                                ),
+                                              ),
+                                              AppSizes.widthSpace10,
+                                              Expanded(
+                                                child: AppButton(
+                                                  label: 'Submit Expense',
+                                                  height:
+                                                      AppSizes.buttonHeightSm,
+                                                  textStyle: AppTextThemes
+                                                      .primary12Bold,
+                                                  backgroundColor:
+                                                      AppColors.white,
+                                                  borderColor: AppColors.border,
+                                                  icon: const Icon(
+                                                    Icons.add_a_photo_outlined,
+                                                    size: AppSizes.size16,
+                                                    color:
+                                                        AppColors.textPrimary,
+                                                  ),
+                                                  onPressed: () =>
+                                                      ExpenseFormSheet.show(
+                                                    context,
+                                                    currentUser: user,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          AppSizes.heightSpace10,
+                                          AppButton(
+                                            label: 'View Shoots',
+                                            height: AppSizes.buttonHeightSm,
+                                            textStyle:
+                                                AppTextThemes.primary12Bold,
+                                            backgroundColor:
+                                                AppColors.fieldFill,
+                                            borderColor: AppColors.border,
+                                            icon: const Icon(
+                                              Icons.calendar_month_outlined,
+                                              size: AppSizes.size16,
+                                              color: AppColors.textPrimary,
+                                            ),
+                                            onPressed: () => onNavigateTab(1),
+                                          ),
+                                        ] else
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: AppButton(
+                                                  label: 'View Shoots',
+                                                  height:
+                                                      AppSizes.buttonHeightSm,
+                                                  textStyle: AppTextThemes
+                                                      .primary12Bold,
+                                                  icon: const Icon(
+                                                    Icons
+                                                        .calendar_month_outlined,
+                                                    size: AppSizes.size16,
+                                                    color:
+                                                        AppColors.textPrimary,
+                                                  ),
+                                                  onPressed: () =>
+                                                      onNavigateTab(1),
+                                                ),
+                                              ),
+                                              AppSizes.widthSpace10,
+                                              Expanded(
+                                                child: AppButton(
+                                                  label: 'Submit Expense',
+                                                  height:
+                                                      AppSizes.buttonHeightSm,
+                                                  textStyle: AppTextThemes
+                                                      .primary12Bold,
+                                                  backgroundColor:
+                                                      AppColors.white,
+                                                  borderColor: AppColors.border,
+                                                  icon: const Icon(
+                                                    Icons.add_a_photo_outlined,
+                                                    size: AppSizes.size16,
+                                                    color:
+                                                        AppColors.textPrimary,
+                                                  ),
+                                                  onPressed: () =>
+                                                      ExpenseFormSheet.show(
+                                                    context,
+                                                    currentUser: user,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                      ],
                                     ],
                                   ),
                                 ),
                                 AppSizes.heightSpace20,
 
-                                // 4. Pending Approvals Queue Section
+                                // 5. Pending Approvals Queue Section
                                 _SectionHeader(
                                   title: canReviewExpenses
                                       ? 'Pending Approvals'
-                                      : 'Pending Expense Approvals',
+                                      : (isTeamLeader
+                                          ? 'Team Pending Expenses'
+                                          : 'My Pending Expenses'),
                                   badgeCount: pendingCount,
                                   badgeColor: pendingCount > 0
                                       ? AppColors.warningLight
@@ -697,8 +918,9 @@ class HomeTab extends StatelessWidget {
                                     padding: AppPadding.symmetric(
                                       vertical: AppSizes.size20,
                                     ),
-                                    child:
-                                        const Center(child: AppLoader(size: 24)),
+                                    child: const Center(
+                                      child: AppLoader(size: 24),
+                                    ),
                                   )
                                 else if (pendingList.isEmpty)
                                   AppSurfaceCard(
@@ -735,7 +957,7 @@ class HomeTab extends StatelessWidget {
                                               Text(
                                                 canReviewExpenses
                                                     ? 'No pending crew expense bills waiting for HR review.'
-                                                    : 'You have no pending expense bills awaiting approval.',
+                                                    : 'No pending expense bills awaiting approval.',
                                                 style: AppTextThemes
                                                     .secondary12Regular,
                                               ),
@@ -753,6 +975,7 @@ class HomeTab extends StatelessWidget {
                                           ),
                                           child: ExpenseTileCard(
                                             expense: exp,
+                                            // Strictly Super-Admin & HR ONLY can approve/reject
                                             canReview: canReviewExpenses,
                                             isProcessing: expenseState
                                                     .processingExpenseId ==
@@ -780,7 +1003,7 @@ class HomeTab extends StatelessWidget {
 
                                 AppSizes.heightSpace16,
 
-                                // 5. Upcoming & Active Shoots Section
+                                // 6. Upcoming & Active Shoots Section
                                 _SectionHeader(
                                   title: 'Upcoming & Active Shoots',
                                   badgeCount: featuredShoots.length,
@@ -796,8 +1019,9 @@ class HomeTab extends StatelessWidget {
                                     padding: AppPadding.symmetric(
                                       vertical: AppSizes.size20,
                                     ),
-                                    child:
-                                        const Center(child: AppLoader(size: 24)),
+                                    child: const Center(
+                                      child: AppLoader(size: 24),
+                                    ),
                                   )
                                 else if (featuredShoots.isEmpty)
                                   AppSurfaceCard(
@@ -820,71 +1044,92 @@ class HomeTab extends StatelessWidget {
                                           ),
                                         ),
                                         AppSizes.widthSpace12,
-                                        const Expanded(
+                                        Expanded(
                                           child: Column(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
-                                              Text(
+                                              const Text(
                                                 'No Active or Upcoming Shoots',
                                                 style:
                                                     AppTextThemes.primary14Bold,
                                               ),
                                               AppSizes.heightSpace2,
                                               Text(
-                                                'Schedule a new production shoot or meeting to notify crew.',
+                                                canScheduleShoots
+                                                    ? 'Schedule a new production shoot to notify assigned crew.'
+                                                    : 'Assigned production shoots will appear here once scheduled.',
                                                 style: AppTextThemes
                                                     .secondary12Regular,
                                               ),
                                             ],
                                           ),
                                         ),
-                                        AppSizes.widthSpace8,
-                                        AppButton(
-                                          width: 105,
-                                          height: 36,
-                                          borderRadius:
-                                              AppSizes.borderRadiusPill,
-                                          textStyle:
-                                              AppTextThemes.primary12Bold,
-                                          label: 'Schedule',
-                                          onPressed: () => EventFormSheet.show(
-                                            context,
-                                            currentUser: user,
-                                            assignableUsers: users,
+                                        if (canScheduleShoots) ...[
+                                          AppSizes.widthSpace8,
+                                          AppButton(
+                                            width: 105,
+                                            height: 36,
+                                            borderRadius:
+                                                AppSizes.borderRadiusPill,
+                                            textStyle:
+                                                AppTextThemes.primary12Bold,
+                                            label: 'Schedule',
+                                            onPressed: () =>
+                                                EventFormSheet.show(
+                                              context,
+                                              currentUser: user,
+                                              assignableUsers: users,
+                                            ),
                                           ),
-                                        ),
+                                        ],
                                       ],
                                     ),
                                   )
                                 else
                                   ...featuredShoots.take(4).map(
-                                        (shoot) => Padding(
-                                          padding: AppPadding.only(
-                                            bottom: AppSizes.size12,
-                                          ),
-                                          child: EventTileCard(
+                                    (shoot) {
+                                      final allowCheckIn = canCheckIn &&
+                                          (isSuperAdmin ||
+                                              shoot.isAssignedTo(user.id));
+                                      return Padding(
+                                        padding: AppPadding.only(
+                                          bottom: AppSizes.size12,
+                                        ),
+                                        child: EventTileCard(
+                                          event: shoot,
+                                          isProcessing: calendarState
+                                                  .processingEventId ==
+                                              shoot.id,
+                                          canUpdateStatus: canUpdateShootStatus,
+                                          onCheckIn: allowCheckIn
+                                              ? () => SiteCheckInSheet.show(
+                                                    context,
+                                                    event: shoot,
+                                                  )
+                                              : null,
+                                          onStatusSelected: canUpdateShootStatus
+                                              ? (nextStatus) {
+                                                  context
+                                                      .read<CalendarBloc>()
+                                                      .add(
+                                                        CalendarEventStatusUpdateRequested(
+                                                          eventId: shoot.id,
+                                                          status: nextStatus,
+                                                        ),
+                                                      );
+                                                }
+                                              : null,
+                                          onTap: () => EventDetailSheet.show(
+                                            context,
                                             event: shoot,
-                                            isProcessing: calendarState
-                                                    .processingEventId ==
-                                                shoot.id,
-                                            onStatusSelected: (nextStatus) {
-                                              context.read<CalendarBloc>().add(
-                                                    CalendarEventStatusUpdateRequested(
-                                                      eventId: shoot.id,
-                                                      status: nextStatus,
-                                                    ),
-                                                  );
-                                            },
-                                            onTap: () => EventDetailSheet.show(
-                                              context,
-                                              event: shoot,
-                                              currentUser: user,
-                                              assignableUsers: users,
-                                            ),
+                                            currentUser: user,
+                                            assignableUsers: users,
                                           ),
                                         ),
-                                      ),
+                                      );
+                                    },
+                                  ),
                               ],
                             ),
                           ),
@@ -941,7 +1186,8 @@ class _SectionHeader extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: badgeColor,
-                  borderRadius: BorderRadius.circular(AppSizes.borderRadiusPill),
+                  borderRadius:
+                      BorderRadius.circular(AppSizes.borderRadiusPill),
                   border: Border.all(color: AppColors.border),
                 ),
                 child: Text(

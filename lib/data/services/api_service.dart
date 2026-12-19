@@ -101,10 +101,11 @@ class ApiService {
   // 3. Users Management Endpoints (/api/v1/users)
   // ---------------------------------------------------------------------------
 
-  /// List users (Super Admin & HR see all; Team Leader sees own team)
+  /// List users (Super Admin & HR see all; Team Leader sees added users)
   Future<List<UserModel>> listUsers({
     String? role,
     String? designation,
+    String? presenceStatus,
     bool? isActive,
     String? teamLeaderId,
   }) async {
@@ -112,6 +113,8 @@ class ApiService {
       if (role != null && role.isNotEmpty) 'role': role,
       if (designation != null && designation.isNotEmpty)
         'designation': designation,
+      if (presenceStatus != null && presenceStatus.isNotEmpty)
+        'presenceStatus': presenceStatus,
       if (isActive != null) 'isActive': isActive.toString(),
       if (teamLeaderId != null && teamLeaderId.isNotEmpty)
         'teamLeaderId': teamLeaderId,
@@ -130,6 +133,80 @@ class ApiService {
         .whereType<Map>()
         .map((e) => UserModel.fromJson(Map<String, dynamic>.from(e)))
         .toList();
+  }
+
+  /// Track crew shoot locations & live status — GET /api/v1/users/locations
+  /// (Super-Admin & HR see all active users; Team Leader sees users they added)
+  Future<List<UserModel>> trackUserLocations({
+    String? role,
+    String? designation,
+    String? presenceStatus,
+    String? shootEventId,
+  }) async {
+    final queryParams = <String, dynamic>{
+      if (role != null && role.isNotEmpty) 'role': role,
+      if (designation != null && designation.isNotEmpty)
+        'designation': designation,
+      if (presenceStatus != null && presenceStatus.isNotEmpty)
+        'presenceStatus': presenceStatus,
+      if (shootEventId != null && shootEventId.isNotEmpty)
+        'shootEventId': shootEventId,
+    };
+
+    final response = await apiClient.get(
+      ApiEndpoints.userLocations,
+      queryParameters: queryParams.isEmpty ? null : queryParams,
+    );
+
+    final map = Map<String, dynamic>.from(response.data as Map);
+    final data = Map<String, dynamic>.from((map['data'] as Map?) ?? {});
+    final rawUsers = (data['users'] as List?) ?? const [];
+
+    return rawUsers
+        .whereType<Map>()
+        .map((e) => UserModel.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  /// User / Super-Admin: Update own current location, status, and optional site photo
+  /// — PATCH /api/v1/users/me/location
+  Future<UserModel> updateMyLocationAndStatus({
+    String? locationName,
+    double? latitude,
+    double? longitude,
+    String? status,
+    String? shootEventId,
+    List<PickedBillFile>? sitePhotos,
+  }) async {
+    final fields = <String, dynamic>{
+      if (locationName != null && locationName.trim().isNotEmpty)
+        'locationName': locationName.trim(),
+      if (latitude != null) 'latitude': latitude.toString(),
+      if (longitude != null) 'longitude': longitude.toString(),
+      if (status != null && status.isNotEmpty) 'status': status,
+      if (shootEventId != null && shootEventId.trim().isNotEmpty)
+        'shootEventId': shootEventId.trim(),
+      if (sitePhotos != null && sitePhotos.isNotEmpty)
+        'sitePhotos': sitePhotos.map(_toMultipartBill).toList(),
+    };
+
+    final hasPhotos = sitePhotos != null && sitePhotos.isNotEmpty;
+    final response = await apiClient.patch(
+      ApiEndpoints.updateMyLocation,
+      data: hasPhotos ? FormData.fromMap(fields) : fields,
+      options: hasPhotos
+          ? Options(
+              contentType: 'multipart/form-data',
+              sendTimeout: const Duration(seconds: 90),
+              receiveTimeout: const Duration(seconds: 90),
+            )
+          : null,
+    );
+
+    final map = Map<String, dynamic>.from(response.data as Map);
+    final data = Map<String, dynamic>.from((map['data'] as Map?) ?? {});
+    final userMap = Map<String, dynamic>.from((data['user'] as Map?) ?? {});
+    return UserModel.fromJson(userMap);
   }
 
   /// Create HR user (Super Admin only) — POST /api/v1/users/hr
@@ -409,6 +486,58 @@ class ApiService {
     final data = Map<String, dynamic>.from((map['data'] as Map?) ?? {});
     final eventMap = Map<String, dynamic>.from((data['event'] as Map?) ?? {});
     return CalendarEventModel.fromJson(eventMap);
+  }
+
+  /// User / Super-Admin: Add shoot location & site confirmation photograph
+  /// — POST /api/v1/calendar/events/:id/check-in (multipart/form-data)
+  Future<CalendarEventModel> checkInAtShootSite({
+    required String eventId,
+    required String locationName,
+    double? latitude,
+    double? longitude,
+    String status = PresenceConstants.onSite,
+    String? notes,
+    required List<PickedBillFile> sitePhotos,
+  }) async {
+    final formData = FormData.fromMap({
+      'locationName': locationName.trim(),
+      if (latitude != null) 'latitude': latitude.toString(),
+      if (longitude != null) 'longitude': longitude.toString(),
+      'status': status,
+      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+      'sitePhotos': sitePhotos.map(_toMultipartBill).toList(),
+    });
+
+    final response = await apiClient.post(
+      ApiEndpoints.calendarEventCheckIn(eventId),
+      data: formData,
+      options: Options(
+        contentType: 'multipart/form-data',
+        sendTimeout: const Duration(seconds: 90),
+        receiveTimeout: const Duration(seconds: 90),
+      ),
+    );
+
+    final map = Map<String, dynamic>.from(response.data as Map);
+    final data = Map<String, dynamic>.from((map['data'] as Map?) ?? {});
+    final eventMap = Map<String, dynamic>.from((data['event'] as Map?) ?? {});
+    return CalendarEventModel.fromJson(eventMap);
+  }
+
+  /// View all site check-ins, locations & photos for a shoot
+  /// — GET /api/v1/calendar/events/:id/check-ins
+  Future<List<SiteCheckInModel>> listEventCheckIns(String eventId) async {
+    final response = await apiClient.get(
+      ApiEndpoints.calendarEventCheckIns(eventId),
+    );
+    final map = Map<String, dynamic>.from(response.data as Map);
+    final data = Map<String, dynamic>.from((map['data'] as Map?) ?? {});
+    final rawCheckIns = (data['siteCheckIns'] as List?) ?? const [];
+
+    return rawCheckIns
+        .whereType<Map>()
+        .map((c) => SiteCheckInModel.fromJson(Map<String, dynamic>.from(c)))
+        .toList();
   }
 
   /// Delete calendar event — DELETE /api/v1/calendar/events/:id

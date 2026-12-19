@@ -72,9 +72,7 @@ class _TeamTabState extends State<TeamTab> {
   }
 
   Future<void> _promptChangeDesignation(UserModel target) async {
-    String selected = AppDesignations.all.contains(target.designation)
-        ? target.designation
-        : AppDesignations.other;
+    String selected = AppDesignations.normalize(target.designation);
 
     final confirmed = await showDialog<String>(
       context: context,
@@ -169,8 +167,9 @@ class _TeamTabState extends State<TeamTab> {
 
         final isSuperAdmin = currentUser.role == AppRoles.superAdmin;
         final isHr = currentUser.role == AppRoles.hr;
-        final canCreateOrManageAccounts =
-            AppRoles.canCreateOrManageUsers(currentUser.role);
+        final canAddUsers = AppRoles.canAddUsers(currentUser.role);
+        final canDeactivateOrDelete =
+            AppRoles.canDeactivateOrDeleteUsers(currentUser.role);
 
         return BlocBuilder<UserBloc, UserState>(
           builder: (context, state) {
@@ -217,8 +216,8 @@ class _TeamTabState extends State<TeamTab> {
                         ),
                         sliver: SliverList.list(
                           children: [
-                            // Action Header (Super Admin & Team Leader can create accounts)
-                            if (canCreateOrManageAccounts) ...[
+                            // Action Header (Add Users + Live Location Tracker)
+                            if (canAddUsers) ...[
                               Row(
                                 children: [
                                   if (isSuperAdmin) ...[
@@ -299,7 +298,7 @@ class _TeamTabState extends State<TeamTab> {
                                   ),
                                 ],
                               ),
-                              AppSizes.heightSpace16,
+                              AppSizes.heightSpace14,
                             ],
 
                             // Instant Local Search Field
@@ -363,7 +362,7 @@ class _TeamTabState extends State<TeamTab> {
                                     ),
                                     AppSizes.widthSpace8,
                                     _FilterPill(
-                                      label: 'Members',
+                                      label: 'Users',
                                       selected: state.selectedRoleFilter ==
                                           AppRoles.teamMember,
                                       onTap: () => context.read<UserBloc>().add(
@@ -419,7 +418,7 @@ class _TeamTabState extends State<TeamTab> {
                                   ),
                                   AppSizes.heightSpace10,
                                   Text(
-                                    'No matching team members found.',
+                                    'No matching users found.',
                                     style: AppTextThemes.secondary14Regular,
                                   ),
                                 ],
@@ -450,8 +449,9 @@ class _TeamTabState extends State<TeamTab> {
                                   currentUser: currentUser,
                                   isSelf: isSelf,
                                   isProcessing: isProcessing,
-                                  canManageAccount:
-                                      canCreateOrManageAccounts && !isSelf,
+                                  // Strict RBAC: ONLY Super-Admin can deactivate/activate/delete
+                                  canDeactivateOrDelete:
+                                      canDeactivateOrDelete && !isSelf,
                                   onChangeDesignation: () =>
                                       _promptChangeDesignation(item),
                                   onOpenLedger: () =>
@@ -513,7 +513,7 @@ class _UserTileCard extends StatelessWidget {
   final UserModel currentUser;
   final bool isSelf;
   final bool isProcessing;
-  final bool canManageAccount;
+  final bool canDeactivateOrDelete;
   final VoidCallback onChangeDesignation;
   final VoidCallback onOpenLedger;
   final VoidCallback onDelete;
@@ -523,7 +523,7 @@ class _UserTileCard extends StatelessWidget {
     required this.currentUser,
     required this.isSelf,
     required this.isProcessing,
-    required this.canManageAccount,
+    required this.canDeactivateOrDelete,
     required this.onChangeDesignation,
     required this.onOpenLedger,
     required this.onDelete,
@@ -560,7 +560,9 @@ class _UserTileCard extends StatelessWidget {
                   children: [
                     Text(item.name, style: AppTextThemes.primary15Medium),
                     RoleBadge(role: item.role, compact: true),
-                    DesignationBadge(designation: item.designation),
+                    if (item.designation != null &&
+                        item.designation!.isNotEmpty)
+                      DesignationBadge(designation: item.designation),
                     StatusPill.active(item.isActive),
                   ],
                 ),
@@ -639,7 +641,8 @@ class _UserTileCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                    if (canManageAccount) ...[
+                    // Strictly Super-Admin ONLY: Deactivate / Activate / Delete
+                    if (canDeactivateOrDelete) ...[
                       if (item.isActive)
                         const PopupMenuItem(
                           value: 'deactivate',
@@ -720,12 +723,12 @@ class _TeamMemberAssignedView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'My Shoot Team',
+                      'My Craft & Team Leader',
                       style: AppTextThemes.primary16Bold,
                     ),
                     AppSizes.heightSpace4,
                     const Text(
-                      'Details of your craft designation & reporting Team Leader.',
+                      'Your craft designation and reporting Team Leader.',
                       style: AppTextThemes.secondary12Regular,
                     ),
                     AppSizes.heightSpace16,

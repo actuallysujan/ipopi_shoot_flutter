@@ -6,6 +6,7 @@ import '../../../core/constants/app_sizes.dart';
 import '../../../core/text_themes/app_text_themes.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../../data/models/calendar_event_model.dart';
+import '../../widgets/app_button.dart';
 import '../../widgets/app_loader.dart';
 import '../../widgets/app_surface_card.dart';
 import '../../widgets/status_pill.dart';
@@ -13,15 +14,19 @@ import '../../widgets/status_pill.dart';
 class EventTileCard extends StatelessWidget {
   final CalendarEventModel event;
   final bool isProcessing;
+  final bool canUpdateStatus;
   final VoidCallback onTap;
-  final ValueChanged<String> onStatusSelected;
+  final ValueChanged<String>? onStatusSelected;
+  final VoidCallback? onCheckIn;
 
   const EventTileCard({
     super.key,
     required this.event,
     required this.isProcessing,
+    this.canUpdateStatus = true,
     required this.onTap,
-    required this.onStatusSelected,
+    this.onStatusSelected,
+    this.onCheckIn,
   });
 
   (Color, Color) _statusPalette(String status) {
@@ -76,7 +81,8 @@ class EventTileCard extends StatelessWidget {
                   height: 42,
                   decoration: BoxDecoration(
                     color: AppColors.primaryYellowLight,
-                    borderRadius: BorderRadius.circular(AppSizes.borderRadiusMd),
+                    borderRadius:
+                        BorderRadius.circular(AppSizes.borderRadiusMd),
                   ),
                   child: Icon(
                     _typeIcon(event.eventType),
@@ -115,6 +121,21 @@ class EventTileCard extends StatelessWidget {
                               color: AppColors.error,
                               backgroundColor: AppColors.errorLight,
                             ),
+                          if (event.siteCheckIns.isNotEmpty)
+                            StatusPill(
+                              label:
+                                  'Site Photo Verified (${event.siteCheckIns.length})',
+                              color: AppColors.success,
+                              backgroundColor: AppColors.successLight,
+                            )
+                          else if (event.eventType ==
+                                  CalendarConstants.typeShoot &&
+                              event.status != CalendarConstants.statusCancelled)
+                            const StatusPill(
+                              label: 'Awaiting Site Photo',
+                              color: AppColors.warning,
+                              backgroundColor: AppColors.warningLight,
+                            ),
                         ],
                       ),
                       AppSizes.heightSpace6,
@@ -128,9 +149,10 @@ class EventTileCard extends StatelessWidget {
                 if (isProcessing)
                   Padding(
                     padding: AppPadding.all(AppSizes.size8),
-                    child: const AppLoader(size: AppSizes.size18, strokeWidth: 2),
+                    child:
+                        const AppLoader(size: AppSizes.size18, strokeWidth: 2),
                   )
-                else
+                else if (canUpdateStatus && onStatusSelected != null)
                   PopupMenuButton<String>(
                     tooltip: 'Update Status',
                     onSelected: onStatusSelected,
@@ -237,6 +259,26 @@ class EventTileCard extends StatelessWidget {
                       ),
                     )
                     .toList(),
+              ),
+            ],
+            if (onCheckIn != null &&
+                event.status != CalendarConstants.statusCancelled) ...[
+              AppSizes.heightSpace12,
+              const Divider(height: 1),
+              AppSizes.heightSpace10,
+              AppButton(
+                height: 36,
+                borderRadius: AppSizes.borderRadiusPill,
+                backgroundColor: AppColors.primaryYellowLight,
+                borderColor: AppColors.primaryYellowBorder,
+                textStyle: AppTextThemes.primary12Bold,
+                icon: const Icon(
+                  Icons.add_location_alt_outlined,
+                  size: AppSizes.size16,
+                  color: AppColors.textPrimary,
+                ),
+                label: 'Confirm Site Location & Photo',
+                onPressed: onCheckIn,
               ),
             ],
           ],

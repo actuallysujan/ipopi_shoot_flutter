@@ -83,11 +83,7 @@ class _CreateUserSheetState extends State<CreateUserSheet> {
   @override
   void initState() {
     super.initState();
-    _selectedDesignation = switch (widget.resolvedRole) {
-      AppRoles.hr => AppDesignations.hr,
-      AppRoles.teamLeader => AppDesignations.manager,
-      _ => AppDesignations.photographer,
-    };
+    _selectedDesignation = AppDesignations.photographerVideographer;
   }
 
   @override
@@ -116,7 +112,6 @@ class _CreateUserSheetState extends State<CreateUserSheet> {
           email: _emailCtrl.text,
           password: _passwordCtrl.text,
           phone: _phoneCtrl.text,
-          designation: _selectedDesignation,
         ),
       );
     } else if (role == AppRoles.teamLeader) {
@@ -126,7 +121,6 @@ class _CreateUserSheetState extends State<CreateUserSheet> {
           email: _emailCtrl.text,
           password: _passwordCtrl.text,
           phone: _phoneCtrl.text,
-          designation: _selectedDesignation,
         ),
       );
     } else {
@@ -287,26 +281,27 @@ class _CreateUserSheetState extends State<CreateUserSheet> {
                           size: AppSizes.size20,
                         ),
                       ),
-                      AppSizes.heightSpace14,
-
-                      AppDropdown<String>(
-                        label: 'Crew Designation',
-                        hintText: 'Select designation',
-                        value: _selectedDesignation,
-                        enabled: !isSubmitting,
-                        items: AppDesignations.all,
-                        itemLabelBuilder: AppDesignations.label,
-                        prefixIcon: const Icon(
-                          Icons.work_outline_rounded,
-                          color: AppColors.textSecondary,
-                          size: AppSizes.size20,
+                      if (role == AppRoles.teamMember) ...[
+                        AppSizes.heightSpace14,
+                        AppDropdown<String>(
+                          label: 'Crew Designation',
+                          hintText: 'Select designation',
+                          value: _selectedDesignation,
+                          enabled: !isSubmitting,
+                          items: AppDesignations.all,
+                          itemLabelBuilder: AppDesignations.label,
+                          prefixIcon: const Icon(
+                            Icons.work_outline_rounded,
+                            color: AppColors.textSecondary,
+                            size: AppSizes.size20,
+                          ),
+                          onChanged: (val) {
+                            if (val != null) {
+                              setState(() => _selectedDesignation = val);
+                            }
+                          },
                         ),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() => _selectedDesignation = val);
-                          }
-                        },
-                      ),
+                      ],
 
                       if (role == AppRoles.teamMember &&
                           widget.currentUserRole == AppRoles.superAdmin &&

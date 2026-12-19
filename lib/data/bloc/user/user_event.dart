@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import '../../models/expense_model.dart';
+
 sealed class UserEvent extends Equatable {
   const UserEvent();
 
@@ -22,6 +24,59 @@ class UsersFetchRequested extends UserEvent {
 
   @override
   List<Object?> get props => [role, designation, isActive, teamLeaderId];
+}
+
+class TrackedLocationsFetchRequested extends UserEvent {
+  final String? role;
+  final String? designation;
+  final String? presenceStatus;
+  final String? shootEventId;
+  final bool silent;
+
+  const TrackedLocationsFetchRequested({
+    this.role,
+    this.designation,
+    this.presenceStatus,
+    this.shootEventId,
+    this.silent = false,
+  });
+
+  @override
+  List<Object?> get props => [
+        role,
+        designation,
+        presenceStatus,
+        shootEventId,
+        silent,
+      ];
+}
+
+class MyLocationStatusUpdateRequested extends UserEvent {
+  final String? locationName;
+  final double? latitude;
+  final double? longitude;
+  final String? status;
+  final String? shootEventId;
+  final List<PickedBillFile>? sitePhotos;
+
+  const MyLocationStatusUpdateRequested({
+    this.locationName,
+    this.latitude,
+    this.longitude,
+    this.status,
+    this.shootEventId,
+    this.sitePhotos,
+  });
+
+  @override
+  List<Object?> get props => [
+        locationName,
+        latitude,
+        longitude,
+        status,
+        shootEventId,
+        sitePhotos,
+      ];
 }
 
 class HrUserCreateRequested extends UserEvent {

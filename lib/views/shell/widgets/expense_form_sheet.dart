@@ -98,11 +98,9 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
     _descriptionCtrl = TextEditingController(text: e?.description ?? '');
 
     _category = e?.category ?? ExpenseConstants.catTravel;
-    _designation = AppDesignations.all.contains(
+    _designation = AppDesignations.normalize(
       e?.userDesignation ?? widget.currentUser.designation,
-    )
-        ? (e?.userDesignation ?? widget.currentUser.designation)
-        : AppDesignations.other;
+    );
     _expenseDate = e?.expenseDate ?? DateTime.now();
 
     final existingShootId = e?.shootEventId;

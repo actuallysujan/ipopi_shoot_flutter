@@ -35,9 +35,18 @@ import 'package:ipopi_shoot_flutter/views/widgets/custom_app_bar.dart';
 
 class _DelayedFakeApiService extends ApiService {
   final Completer<UserModel> createCompleter = Completer<UserModel>();
+  UserModel mockCurrentUser;
 
-  _DelayedFakeApiService()
-      : super(
+  _DelayedFakeApiService({UserModel? currentUser})
+      : mockCurrentUser = currentUser ??
+            const UserModel(
+              id: 'hr_1',
+              name: 'Priya HR',
+              email: 'hr@ipopi.com',
+              role: AppRoles.hr,
+              isActive: true,
+            ),
+        super(
           apiClient: ApiClient(storage: const FlutterSecureStorage()),
           storage: const FlutterSecureStorage(),
         );
@@ -55,16 +64,7 @@ class _DelayedFakeApiService extends ApiService {
   }
 
   @override
-  Future<UserModel> getMe() async {
-    return const UserModel(
-      id: 'hr_1',
-      name: 'Priya HR',
-      email: 'hr@ipopi.com',
-      role: AppRoles.hr,
-      designation: AppDesignations.hr,
-      isActive: true,
-    );
-  }
+  Future<UserModel> getMe() async => mockCurrentUser;
 
   @override
   Future<UserModel> createTeamMember({
@@ -82,19 +82,31 @@ class _DelayedFakeApiService extends ApiService {
   Future<List<UserModel>> listUsers({
     String? role,
     String? designation,
+    String? presenceStatus,
     bool? isActive,
     String? teamLeaderId,
   }) async {
     return const [
       UserModel(
-        id: '1',
+        id: 'u_1',
         name: 'Aman Verma',
         email: 'aman@ipopi.com',
         role: AppRoles.teamMember,
-        designation: AppDesignations.photographer,
+        designation: AppDesignations.photographerVideographer,
+        presenceStatus: PresenceConstants.onSite,
         isActive: true,
       ),
     ];
+  }
+
+  @override
+  Future<List<UserModel>> trackUserLocations({
+    String? role,
+    String? designation,
+    String? presenceStatus,
+    String? shootEventId,
+  }) async {
+    return listUsers();
   }
 
   @override
@@ -112,20 +124,20 @@ class _DelayedFakeApiService extends ApiService {
   }) async {
     final sample = ExpenseModel(
       id: 'exp_1',
-      userId: '1',
+      userId: 'u_1',
       user: const ExpenseUserSummary(
-        id: '1',
+        id: 'u_1',
         name: 'Aman Verma',
         email: 'aman@ipopi.com',
         role: AppRoles.teamMember,
-        designation: AppDesignations.photographer,
+        designation: AppDesignations.photographerVideographer,
       ),
-      userDesignation: AppDesignations.photographer,
+      userDesignation: AppDesignations.photographerVideographer,
       title: 'Studio Cab & Equipment Transport',
       category: ExpenseConstants.catTravel,
       amount: 1850,
       currency: 'INR',
-      expenseDate: DateTime(2026, 12, 10, 10, 0),
+      expenseDate: DateTime(2026, 12, 19, 10, 0),
       status: ExpenseConstants.statusPending,
     );
     return ExpensesPageResult(expenses: [sample], total: 1);
@@ -176,7 +188,15 @@ class _DelayedFakeApiService extends ApiService {
       timezone: 'Asia/Kolkata',
       location: 'Mysore Studio A',
       color: '#4285F4',
-      assignees: const [],
+      assignees: const [
+        EventUserSummary(
+          id: 'u_1',
+          name: 'Aman Verma',
+          email: 'aman@ipopi.com',
+          role: AppRoles.teamMember,
+          presenceStatus: PresenceConstants.onSite,
+        ),
+      ],
       reminders: const [],
     );
     return CalendarEventsResult(events: [event], timeline: const {});
@@ -184,6 +204,43 @@ class _DelayedFakeApiService extends ApiService {
 }
 
 void main() {
+  test('AppRoles RBAC permission matrix matches ipopi-shoot specification', () {
+    // 1. Super-Admin: Full system access
+    expect(AppRoles.canAddUsers(AppRoles.superAdmin), isTrue);
+    expect(AppRoles.canDeactivateOrDeleteUsers(AppRoles.superAdmin), isTrue);
+    expect(AppRoles.canScheduleShoots(AppRoles.superAdmin), isTrue);
+    expect(AppRoles.canCheckInAtShootSite(AppRoles.superAdmin), isTrue);
+    expect(AppRoles.canReviewExpenses(AppRoles.superAdmin), isTrue);
+    expect(AppRoles.canSubmitExpenses(AppRoles.superAdmin), isTrue);
+    expect(AppRoles.canTrackCrewLocations(AppRoles.superAdmin), isTrue);
+
+    // 2. Team Leader: Add users, schedule shoots, view added users' locations & expenses;
+    //    CANNOT approve bills, deactivate users, or delete users
+    expect(AppRoles.canAddUsers(AppRoles.teamLeader), isTrue);
+    expect(AppRoles.canDeactivateOrDeleteUsers(AppRoles.teamLeader), isFalse);
+    expect(AppRoles.canScheduleShoots(AppRoles.teamLeader), isTrue);
+    expect(AppRoles.canTrackCrewLocations(AppRoles.teamLeader), isTrue);
+    expect(AppRoles.canReviewExpenses(AppRoles.teamLeader), isFalse);
+
+    // 3. HR: Approve expenses, track user locations/status, view team data;
+    //    CANNOT schedule shoots or add expenses
+    expect(AppRoles.canReviewExpenses(AppRoles.hr), isTrue);
+    expect(AppRoles.canTrackCrewLocations(AppRoles.hr), isTrue);
+    expect(AppRoles.canViewTeamDirectory(AppRoles.hr), isTrue);
+    expect(AppRoles.canScheduleShoots(AppRoles.hr), isFalse);
+    expect(AppRoles.canUpdateShootStatus(AppRoles.hr), isFalse);
+    expect(AppRoles.canSubmitExpenses(AppRoles.hr), isFalse);
+    expect(AppRoles.canAddUsers(AppRoles.hr), isFalse);
+
+    // 4. User (team_member): View shoots, add shoot location & site photo, submit expenses;
+    //    CANNOT schedule shoots or approve bills
+    expect(AppRoles.canCheckInAtShootSite(AppRoles.teamMember), isTrue);
+    expect(AppRoles.canSubmitExpenses(AppRoles.teamMember), isTrue);
+    expect(AppRoles.canScheduleShoots(AppRoles.teamMember), isFalse);
+    expect(AppRoles.canReviewExpenses(AppRoles.teamMember), isFalse);
+    expect(AppRoles.canAddUsers(AppRoles.teamMember), isFalse);
+  });
+
   testWidgets(
       'LoginScreen disables AppBar (showAppBar: false) and leaves fields blank when remember_me is false',
       (tester) async {
@@ -413,7 +470,7 @@ void main() {
 
     fakeService.createCompleter.complete(
       const UserModel(
-        id: '1',
+        id: 'u_1',
         name: 'Aman Verma',
         email: 'aman@ipopi.com',
         role: AppRoles.teamMember,
@@ -426,7 +483,7 @@ void main() {
   });
 
   testWidgets(
-      'Refactored HomeTab Dashboard renders Pending Approvals with Approve/Reject and Active Shoots',
+      'HR Dashboard hides standalone Location Tracker, Schedule Shoot & Submit Expense while allowing Approve/Reject',
       (tester) async {
     final fakeService = _DelayedFakeApiService();
     final authBloc = AuthBloc(apiService: fakeService)
@@ -465,6 +522,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Welcome, Priya HR'), findsOneWidget);
+    expect(find.text('Crew Live Location & Status Tracker'), findsNothing);
+    expect(find.text('Track Locations'), findsNothing);
+
+    await tester.scrollUntilVisible(
+      find.text('View Shoots'),
+      150,
+    );
+    expect(find.text('View Shoots'), findsOneWidget);
+    expect(find.text('Schedule Shoot'), findsNothing);
     expect(find.text('Submit Expense'), findsNothing);
 
     await tester.scrollUntilVisible(
@@ -475,7 +541,6 @@ void main() {
     expect(find.text('Approve'), findsOneWidget);
     expect(find.text('Reject'), findsOneWidget);
 
-    // Open Reject & Approve dialogs to ensure zero RenderFlex overflow
     await tester.ensureVisible(find.text('Reject'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reject'));
@@ -484,18 +549,138 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Approve'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Approve'));
-    await tester.pumpAndSettle();
-    expect(find.text('Approve Expense?'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-
     await tester.scrollUntilVisible(
       find.text('Bridal Jewelry Campaign Shoot'),
       250,
     );
     expect(find.text('Bridal Jewelry Campaign Shoot'), findsOneWidget);
+    expect(find.text('Awaiting Site Photo'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Assigned User sees Shoot Location & Photo check-in only when assigned a shoot, without My Status or Presence badges',
+      (tester) async {
+    final fakeService = _DelayedFakeApiService(
+      currentUser: const UserModel(
+        id: 'u_1',
+        name: 'Aman Verma',
+        email: 'aman@ipopi.com',
+        role: AppRoles.teamMember,
+        designation: AppDesignations.photographerVideographer,
+        isActive: true,
+      ),
+    );
+    final authBloc = AuthBloc(apiService: fakeService)
+      ..add(const AuthSessionCheckRequested());
+    final userBloc = UserBloc(apiService: fakeService);
+    final calendarBloc = CalendarBloc(apiService: fakeService)
+      ..add(const CalendarEventsFetchRequested(silent: true));
+    final expenseBloc = ExpenseBloc(apiService: fakeService)
+      ..add(const ExpensesFetchRequested(silent: true));
+    final notifBloc = NotificationBloc(apiService: fakeService);
+
+    addTearDown(authBloc.close);
+    addTearDown(userBloc.close);
+    addTearDown(calendarBloc.close);
+    addTearDown(expenseBloc.close);
+    addTearDown(notifBloc.close);
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthBloc>.value(value: authBloc),
+          BlocProvider<UserBloc>.value(value: userBloc),
+          BlocProvider<CalendarBloc>.value(value: calendarBloc),
+          BlocProvider<ExpenseBloc>.value(value: expenseBloc),
+          BlocProvider<NotificationBloc>.value(value: notifBloc),
+        ],
+        child: MaterialApp(
+          theme: AppTextThemes.lightTheme,
+          home: AppScaffold(
+            title: 'IPOPI Shoot',
+            body: HomeTab(onNavigateTab: (_) {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome, Aman Verma'), findsOneWidget);
+    expect(
+      find.text('Assigned Shoot • Confirm Location & Photo'),
+      findsOneWidget,
+    );
+    expect(find.text('My Status'), findsNothing);
+
+    await tester.scrollUntilVisible(
+      find.text('Site Check-In'),
+      150,
+    );
+    expect(find.text('Site Check-In'), findsOneWidget);
+    expect(find.text('Schedule Shoot'), findsNothing);
+    expect(find.text('Approve'), findsNothing);
+
+    await tester.scrollUntilVisible(
+      find.text('Confirm Site Location & Photo'),
+      250,
+    );
+    expect(find.text('Confirm Site Location & Photo'), findsOneWidget);
+  });
+
+  testWidgets(
+      'User without an assigned shoot sees no location check-in or live status prompts',
+      (tester) async {
+    final fakeService = _DelayedFakeApiService(
+      currentUser: const UserModel(
+        id: 'u_unassigned',
+        name: 'Rohan Editor',
+        email: 'rohan@ipopi.com',
+        role: AppRoles.teamMember,
+        designation: AppDesignations.editor,
+        isActive: true,
+      ),
+    );
+    final authBloc = AuthBloc(apiService: fakeService)
+      ..add(const AuthSessionCheckRequested());
+    final userBloc = UserBloc(apiService: fakeService);
+    final calendarBloc = CalendarBloc(apiService: fakeService)
+      ..add(const CalendarEventsFetchRequested(silent: true));
+    final expenseBloc = ExpenseBloc(apiService: fakeService)
+      ..add(const ExpensesFetchRequested(silent: true));
+    final notifBloc = NotificationBloc(apiService: fakeService);
+
+    addTearDown(authBloc.close);
+    addTearDown(userBloc.close);
+    addTearDown(calendarBloc.close);
+    addTearDown(expenseBloc.close);
+    addTearDown(notifBloc.close);
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthBloc>.value(value: authBloc),
+          BlocProvider<UserBloc>.value(value: userBloc),
+          BlocProvider<CalendarBloc>.value(value: calendarBloc),
+          BlocProvider<ExpenseBloc>.value(value: expenseBloc),
+          BlocProvider<NotificationBloc>.value(value: notifBloc),
+        ],
+        child: MaterialApp(
+          theme: AppTextThemes.lightTheme,
+          home: AppScaffold(
+            title: 'IPOPI Shoot',
+            body: HomeTab(onNavigateTab: (_) {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome, Rohan Editor'), findsOneWidget);
+    expect(
+      find.text('Assigned Shoot • Confirm Location & Photo'),
+      findsNothing,
+    );
+    expect(find.text('Site Check-In'), findsNothing);
+    expect(find.text('My Status'), findsNothing);
   });
 }

@@ -13,6 +13,7 @@ class AppConstants {
   static const String rememberedPasswordKey = 'remembered_password';
 }
 
+/// Centralized RBAC matrix aligned 1-to-1 with `ipopi-shoot` backend routes.
 class AppRoles {
   AppRoles._();
 
@@ -28,31 +29,58 @@ class AppRoles {
     teamMember,
   ];
 
-  static bool canReviewExpenses(String role) =>
-      role == superAdmin || role == hr;
+  /// Add users (`POST /users/team-members`, plus `/hr` & `/team-leaders` for Super-Admin)
+  static bool canAddUsers(String role) =>
+      role == superAdmin || role == teamLeader;
 
-  static bool canSubmitExpenses(String role) =>
-      role == teamLeader || role == teamMember;
+  /// Backward-compatible alias for adding users
+  static bool canCreateOrManageUsers(String role) => canAddUsers(role);
 
+  /// Deactivate, reactivate, or permanently delete users — Super-Admin ONLY
+  static bool canDeactivateOrDeleteUsers(String role) => role == superAdmin;
+
+  /// View team directory (`GET /users` — Super-Admin & HR see all; Team Leader sees added users)
   static bool canViewTeamDirectory(String role) =>
       role == superAdmin || role == hr || role == teamLeader;
 
-  static bool canCreateOrManageUsers(String role) =>
-      role == superAdmin || role == teamLeader;
+  /// Track crew shoot locations & live status (`GET /users/locations`)
+  static bool canTrackCrewLocations(String role) =>
+      role == superAdmin || role == hr || role == teamLeader;
 
+  /// Update crew designations (`PATCH /users/:id/designation`)
   static bool canUpdateDesignations(String role) =>
       role == superAdmin || role == hr || role == teamLeader;
+
+  /// Schedule, edit, or delete shoots (`POST/PATCH/DELETE /calendar/events`) — Super-Admin & Team Leader ONLY
+  static bool canScheduleShoots(String role) =>
+      role == superAdmin || role == teamLeader;
+
+  /// Update shoot status (`PATCH /calendar/events/:id/status`) — HR cannot modify shoot status
+  static bool canUpdateShootStatus(String role) =>
+      role == superAdmin || role == teamLeader || role == teamMember;
+
+  /// Add shoot location & site confirmation photo (`POST /calendar/events/:id/check-in`, `PATCH /users/me/location`)
+  static bool canCheckInAtShootSite(String role) =>
+      role == superAdmin || role == teamMember;
+
+  /// Approve or reject bills/expenses (`PATCH /expenses/:id/approve` & `/reject`) — Super-Admin & HR ONLY
+  static bool canReviewExpenses(String role) =>
+      role == superAdmin || role == hr;
+
+  /// Submit / edit expenses (`POST/PATCH /expenses`) — Super-Admin, Team Leader & User (HR cannot add expenses)
+  static bool canSubmitExpenses(String role) =>
+      role == superAdmin || role == teamLeader || role == teamMember;
 
   static String label(String role) {
     switch (role) {
       case superAdmin:
-        return 'Super Admin';
+        return 'Super-Admin';
       case hr:
         return 'HR';
       case teamLeader:
         return 'Team Leader';
       case teamMember:
-        return 'Team Member';
+        return 'User';
       default:
         return role;
     }
@@ -61,72 +89,126 @@ class AppRoles {
   static String subtitle(String role) {
     switch (role) {
       case superAdmin:
-        return 'Full oversight across shoots, crew, HR & expense approvals';
+        return 'Full system access across users, shoots, site check-ins & expense approvals';
       case hr:
-        return 'Review crew expense bills, approvals, ledgers & shoot schedules';
+        return 'Approve crew expenses, track live user locations/status & view team data';
       case teamLeader:
-        return 'Manage assigned shoot schedules, crew members & team expenses';
+        return 'Add users, schedule team shoots & track added users\' locations and expenses';
       case teamMember:
-        return 'Track your shoot assignments & submit production bill expenses';
+        return 'View assigned shoots, confirm shoot site location with photo & submit bills';
       default:
         return 'IPOPI Shoot Workspace';
     }
   }
 }
 
+/// Crew designations matching `ipopi-shoot/src/constants/roles.js`.
 class AppDesignations {
   AppDesignations._();
 
-  static const String photographer = 'photographer';
-  static const String model = 'model';
-  static const String videographer = 'videographer';
+  static const String photographerVideographer = 'photographer_videographer';
+  static const String models = 'models';
   static const String editor = 'editor';
-  static const String stylist = 'stylist';
-  static const String makeupArtist = 'makeup_artist';
   static const String assistant = 'assistant';
-  static const String hr = 'hr';
-  static const String manager = 'manager';
-  static const String other = 'other';
+  static const String crew = 'crew';
 
   static const List<String> all = [
-    photographer,
-    model,
-    videographer,
+    photographerVideographer,
+    models,
     editor,
-    stylist,
-    makeupArtist,
     assistant,
-    hr,
-    manager,
-    other,
+    crew,
   ];
 
+  /// Normalizes legacy or alias strings to a valid backend enum value.
+  static String normalize(String? raw) {
+    switch (raw?.trim().toLowerCase()) {
+      case 'photographer_videographer':
+      case 'photographer/videographer':
+      case 'photographer':
+      case 'videographer':
+        return photographerVideographer;
+      case 'models':
+      case 'model':
+        return models;
+      case 'editor':
+        return editor;
+      case 'assistant':
+        return assistant;
+      case 'crew':
+      default:
+        return crew;
+    }
+  }
+
   static String label(String? designation) {
-    switch (designation) {
-      case photographer:
-        return 'Photographer';
-      case model:
-        return 'Model';
-      case videographer:
-        return 'Videographer';
+    switch (designation?.trim().toLowerCase()) {
+      case photographerVideographer:
+      case 'photographer':
+      case 'videographer':
+        return 'Photographer/Videographer';
+      case models:
+      case 'model':
+        return 'Models';
       case editor:
         return 'Editor';
-      case stylist:
-        return 'Stylist';
-      case makeupArtist:
-        return 'Makeup Artist';
       case assistant:
         return 'Assistant';
-      case hr:
+      case 'hr':
         return 'HR';
-      case manager:
+      case 'manager':
         return 'Manager';
-      case other:
+      case crew:
+      case 'other':
       case null:
       case '':
         return 'Crew';
       default:
-        return designation;
+        return designation!;
+    }
+  }
+}
+
+/// Live crew presence statuses matching `USER_PRESENCE_STATUSES` in `ipopi-shoot`.
+class PresenceConstants {
+  PresenceConstants._();
+
+  static const String available = 'available';
+  static const String enRoute = 'en_route';
+  static const String onSite = 'on_site';
+  static const String onBreak = 'on_break';
+  static const String completed = 'completed';
+  static const String offDuty = 'off_duty';
+
+  static const List<String> all = [
+    onSite,
+    enRoute,
+    available,
+    onBreak,
+    completed,
+    offDuty,
+  ];
+
+  static const int maxSitePhotosPerCheckIn = 3;
+
+  static String label(String? status) {
+    switch (status) {
+      case onSite:
+        return 'On Site';
+      case enRoute:
+        return 'En Route';
+      case available:
+        return 'Available';
+      case onBreak:
+        return 'On Break';
+      case completed:
+        return 'Completed';
+      case offDuty:
+      case null:
+      case '':
+        return 'Off Duty';
+      default:
+        return status;
     }
   }
 }
@@ -182,6 +264,7 @@ class CalendarConstants {
   static String typeLabel(String type) {
     switch (type) {
       case typeShoot:
+
         return 'Shoot';
       case typeMeeting:
         return 'Meeting';

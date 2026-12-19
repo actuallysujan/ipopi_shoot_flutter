@@ -112,7 +112,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
                   silent: true,
                 ),
               );
-        } else if (pushType.startsWith('event_')) {
+        } else if (pushType.startsWith('event_') ||
+            pushType == 'site_checkin') {
           final cState = context.read<CalendarBloc>().state;
           context.read<CalendarBloc>().add(
                 CalendarEventsFetchRequested(

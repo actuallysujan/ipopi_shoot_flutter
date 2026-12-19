@@ -13,6 +13,7 @@ class CalendarBloc extends Bloc<CalendarEvent, CalendarState> {
     on<CalendarEventCreateRequested>(_onCreateEvent);
     on<CalendarEventUpdateRequested>(_onUpdateEvent);
     on<CalendarEventStatusUpdateRequested>(_onUpdateStatus);
+    on<CalendarSiteCheckInRequested>(_onSiteCheckIn);
     on<CalendarEventDeleteRequested>(_onDeleteEvent);
     on<CalendarStateCleared>(_onClearState);
   }
@@ -223,6 +224,54 @@ class CalendarBloc extends Bloc<CalendarEvent, CalendarState> {
       emit(
         state.copyWith(
           clearProcessingEvent: true,
+          errorMessage: e.toString(),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onSiteCheckIn(
+    CalendarSiteCheckInRequested event,
+    Emitter<CalendarState> emit,
+  ) async {
+    emit(
+      state.copyWith(
+        isSubmitting: true,
+        clearError: true,
+        clearSuccess: true,
+      ),
+    );
+
+    try {
+      final updated = await apiService.checkInAtShootSite(
+        eventId: event.eventId,
+        locationName: event.locationName,
+        latitude: event.latitude,
+        longitude: event.longitude,
+        status: event.status,
+        notes: event.notes,
+        sitePhotos: event.sitePhotos,
+      );
+
+      final refreshed = await apiService.listCalendarEvents(
+        status: state.selectedStatusFilter,
+        eventType: state.selectedTypeFilter,
+        search: state.searchQuery.isEmpty ? null : state.searchQuery,
+      );
+
+      emit(
+        state.copyWith(
+          isSubmitting: false,
+          events: refreshed.events,
+          timeline: refreshed.timeline,
+          selectedEvent: updated,
+          successMessage: 'Shoot location & site photo confirmed',
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          isSubmitting: false,
           errorMessage: e.toString(),
         ),
       );

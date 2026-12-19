@@ -12,8 +12,10 @@ class ApiEndpoints {
   static const String login = '/auth/login';
   static const String me = '/auth/me';
 
-  // 3. Users Management (/api/v1/users)
+  // 3. Users Management & Location Tracking (/api/v1/users)
   static const String users = '/users';
+  static const String userLocations = '/users/locations';
+  static const String updateMyLocation = '/users/me/location';
   static const String createHr = '/users/hr';
   static const String createTeamLeader = '/users/team-leaders';
   static const String createTeamMember = '/users/team-members';
@@ -23,11 +25,15 @@ class ApiEndpoints {
   static String activateUser(String id) => '/users/$id/activate';
   static String deleteUser(String id) => '/users/$id';
 
-  // 4. Calendar & Shoot Schedule (/api/v1/calendar)
+  // 4. Calendar, Shoot Schedule & Site Check-Ins (/api/v1/calendar)
   static const String calendarEvents = '/calendar/events';
   static String calendarEventById(String id) => '/calendar/events/$id';
   static String calendarEventStatus(String id) =>
       '/calendar/events/$id/status';
+  static String calendarEventCheckIn(String id) =>
+      '/calendar/events/$id/check-in';
+  static String calendarEventCheckIns(String id) =>
+      '/calendar/events/$id/check-ins';
 
   // 5. Notifications & Push (/api/v1/notifications)
   static const String notifications = '/notifications';

@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../models/expense_model.dart';
 
 sealed class CalendarEvent extends Equatable {
   const CalendarEvent();
@@ -122,6 +123,37 @@ class CalendarEventStatusUpdateRequested extends CalendarEvent {
 
   @override
   List<Object?> get props => [eventId, status];
+}
+
+class CalendarSiteCheckInRequested extends CalendarEvent {
+  final String eventId;
+  final String locationName;
+  final double? latitude;
+  final double? longitude;
+  final String status;
+  final String? notes;
+  final List<PickedBillFile> sitePhotos;
+
+  const CalendarSiteCheckInRequested({
+    required this.eventId,
+    required this.locationName,
+    this.latitude,
+    this.longitude,
+    this.status = PresenceConstants.onSite,
+    this.notes,
+    required this.sitePhotos,
+  });
+
+  @override
+  List<Object?> get props => [
+        eventId,
+        locationName,
+        latitude,
+        longitude,
+        status,
+        notes,
+        sitePhotos,
+      ];
 }
 
 class CalendarEventDeleteRequested extends CalendarEvent {

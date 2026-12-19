@@ -65,7 +65,10 @@ class ProfileTab extends StatelessWidget {
                         AppSizes.heightSpace14,
                         Text(user.name, style: AppTextThemes.primary18Bold),
                         AppSizes.heightSpace4,
-                        Text(user.email, style: AppTextThemes.secondary14Regular),
+                        Text(
+                          user.email,
+                          style: AppTextThemes.secondary14Regular,
+                        ),
                         AppSizes.heightSpace12,
                         Wrap(
                           spacing: AppSizes.size8,
@@ -73,7 +76,9 @@ class ProfileTab extends StatelessWidget {
                           alignment: WrapAlignment.center,
                           children: [
                             RoleBadge(role: user.role),
-                            DesignationBadge(designation: user.designation),
+                            if (user.designation != null &&
+                                user.designation!.isNotEmpty)
+                              DesignationBadge(designation: user.designation),
                             StatusPill.active(user.isActive),
                           ],
                         ),

@@ -1,11 +1,17 @@
 import 'package:equatable/equatable.dart';
 
+import '../../core/constants/app_constants.dart';
+import 'user_model.dart';
+
 class EventUserSummary extends Equatable {
   final String id;
   final String name;
   final String email;
   final String? phone;
   final String role;
+  final String? designation;
+  final String presenceStatus;
+  final UserLocationModel? lastKnownLocation;
 
   const EventUserSummary({
     required this.id,
@@ -13,6 +19,9 @@ class EventUserSummary extends Equatable {
     required this.email,
     this.phone,
     required this.role,
+    this.designation,
+    this.presenceStatus = PresenceConstants.offDuty,
+    this.lastKnownLocation,
   });
 
   factory EventUserSummary.fromDynamic(dynamic raw) {
@@ -23,19 +32,142 @@ class EventUserSummary extends Equatable {
         name: (map['name'] ?? '').toString(),
         email: (map['email'] ?? '').toString(),
         phone: map['phone']?.toString(),
-        role: (map['role'] ?? 'team_member').toString(),
+        role: (map['role'] ?? AppRoles.teamMember).toString(),
+        designation: map['designation']?.toString(),
+        presenceStatus:
+            (map['presenceStatus'] ?? PresenceConstants.offDuty).toString(),
+        lastKnownLocation: map['lastKnownLocation'] is Map
+            ? UserLocationModel.fromJson(
+                Map<String, dynamic>.from(map['lastKnownLocation'] as Map),
+              )
+            : null,
       );
     }
     return EventUserSummary(
       id: raw?.toString() ?? '',
       name: '',
       email: '',
-      role: 'team_member',
+      role: AppRoles.teamMember,
     );
   }
 
   @override
-  List<Object?> get props => [id, name, email, phone, role];
+  List<Object?> get props => [
+        id,
+        name,
+        email,
+        phone,
+        role,
+        designation,
+        presenceStatus,
+        lastKnownLocation,
+      ];
+}
+
+class SitePhotoAttachment extends Equatable {
+  final String id;
+  final String url;
+  final String storagePath;
+  final String fileName;
+  final String mimeType;
+  final int sizeBytes;
+  final DateTime? uploadedAt;
+
+  const SitePhotoAttachment({
+    required this.id,
+    required this.url,
+    required this.storagePath,
+    required this.fileName,
+    required this.mimeType,
+    required this.sizeBytes,
+    this.uploadedAt,
+  });
+
+  factory SitePhotoAttachment.fromJson(Map<String, dynamic> json) {
+    return SitePhotoAttachment(
+      id: (json['_id'] ?? json['id'] ?? '').toString(),
+      url: (json['url'] ?? '').toString(),
+      storagePath: (json['storagePath'] ?? '').toString(),
+      fileName: (json['fileName'] ?? 'site_photo.jpg').toString(),
+      mimeType: (json['mimeType'] ?? 'image/jpeg').toString(),
+      sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+      uploadedAt: json['uploadedAt'] != null
+          ? DateTime.tryParse(json['uploadedAt'].toString())?.toLocal()
+          : null,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+        id,
+        url,
+        storagePath,
+        fileName,
+        mimeType,
+        sizeBytes,
+        uploadedAt,
+      ];
+}
+
+class SiteCheckInModel extends Equatable {
+  final String id;
+  final EventUserSummary user;
+  final String locationName;
+  final double? latitude;
+  final double? longitude;
+  final String? mapsUrl;
+  final String status;
+  final String notes;
+  final List<SitePhotoAttachment> photos;
+  final DateTime? checkedInAt;
+
+  const SiteCheckInModel({
+    required this.id,
+    required this.user,
+    required this.locationName,
+    this.latitude,
+    this.longitude,
+    this.mapsUrl,
+    this.status = PresenceConstants.onSite,
+    this.notes = '',
+    this.photos = const [],
+    this.checkedInAt,
+  });
+
+  factory SiteCheckInModel.fromJson(Map<String, dynamic> json) {
+    final rawPhotos = (json['photos'] as List?) ?? const [];
+    return SiteCheckInModel(
+      id: (json['_id'] ?? json['id'] ?? '').toString(),
+      user: EventUserSummary.fromDynamic(json['user']),
+      locationName: (json['locationName'] ?? '').toString(),
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      mapsUrl: json['mapsUrl']?.toString(),
+      status: (json['status'] ?? PresenceConstants.onSite).toString(),
+      notes: (json['notes'] ?? '').toString(),
+      photos: rawPhotos
+          .whereType<Map>()
+          .map((p) => SitePhotoAttachment.fromJson(Map<String, dynamic>.from(p)))
+          .toList(),
+      checkedInAt: json['checkedInAt'] != null
+          ? DateTime.tryParse(json['checkedInAt'].toString())?.toLocal()
+          : null,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+        id,
+        user,
+        locationName,
+        latitude,
+        longitude,
+        mapsUrl,
+        status,
+        notes,
+        photos,
+        checkedInAt,
+      ];
 }
 
 class EventReminderModel extends Equatable {
@@ -84,6 +216,7 @@ class CalendarEventModel extends Equatable {
   final EventUserSummary? createdBy;
   final List<EventUserSummary> assignees;
   final List<EventReminderModel> reminders;
+  final List<SiteCheckInModel> siteCheckIns;
   final DateTime? createdAt;
 
   const CalendarEventModel({
@@ -104,8 +237,12 @@ class CalendarEventModel extends Equatable {
     this.createdBy,
     this.assignees = const [],
     this.reminders = const [],
+    this.siteCheckIns = const [],
     this.createdAt,
   });
+
+  bool isAssignedTo(String userId) =>
+      assignees.any((u) => u.id == userId);
 
   factory CalendarEventModel.fromJson(Map<String, dynamic> json) {
     final start = DateTime.tryParse(json['startAt']?.toString() ?? '') ??
@@ -115,6 +252,7 @@ class CalendarEventModel extends Equatable {
 
     final rawAssignees = (json['assignees'] as List?) ?? const [];
     final rawReminders = (json['reminders'] as List?) ?? const [];
+    final rawCheckIns = (json['siteCheckIns'] as List?) ?? const [];
 
     return CalendarEventModel(
       id: (json['_id'] ?? json['id'] ?? '').toString(),
@@ -140,7 +278,13 @@ class CalendarEventModel extends Equatable {
           .toList(),
       reminders: rawReminders
           .whereType<Map>()
-          .map((e) => EventReminderModel.fromJson(Map<String, dynamic>.from(e)))
+          .map(
+            (e) => EventReminderModel.fromJson(Map<String, dynamic>.from(e)),
+          )
+          .toList(),
+      siteCheckIns: rawCheckIns
+          .whereType<Map>()
+          .map((c) => SiteCheckInModel.fromJson(Map<String, dynamic>.from(c)))
           .toList(),
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString())?.toLocal()
@@ -167,6 +311,7 @@ class CalendarEventModel extends Equatable {
       createdBy: createdBy,
       assignees: assignees,
       reminders: reminders,
+      siteCheckIns: siteCheckIns,
       createdAt: createdAt,
     );
   }
@@ -190,6 +335,7 @@ class CalendarEventModel extends Equatable {
         createdBy,
         assignees,
         reminders,
+        siteCheckIns,
         createdAt,
       ];
 }

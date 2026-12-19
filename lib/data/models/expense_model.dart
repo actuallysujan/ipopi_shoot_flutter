@@ -39,7 +39,7 @@ class ExpenseUserSummary extends Equatable {
     required this.email,
     this.phone,
     required this.role,
-    this.designation = AppDesignations.other,
+    this.designation = AppDesignations.crew,
     this.isActive = true,
   });
 
@@ -50,7 +50,7 @@ class ExpenseUserSummary extends Equatable {
       email: (json['email'] ?? '').toString(),
       phone: json['phone']?.toString(),
       role: (json['role'] ?? AppRoles.teamMember).toString(),
-      designation: (json['designation'] ?? AppDesignations.other).toString(),
+      designation: (json['designation'] ?? AppDesignations.crew).toString(),
       isActive: json['isActive'] ?? true,
     );
   }
@@ -207,7 +207,7 @@ class ExpenseModel extends Equatable {
     required this.id,
     required this.userId,
     this.user,
-    this.userDesignation = AppDesignations.other,
+    this.userDesignation = AppDesignations.crew,
     required this.title,
     this.description = '',
     this.category = ExpenseConstants.catOther,
@@ -274,7 +274,7 @@ class ExpenseModel extends Equatable {
       user: parsedUser,
       userDesignation: (json['userDesignation'] ??
               parsedUser?.designation ??
-              AppDesignations.other)
+              AppDesignations.crew)
           .toString(),
       title: (json['title'] ?? '').toString(),
       description: (json['description'] ?? '').toString(),
@@ -455,7 +455,7 @@ class DesignationExpenseBreakdown extends Equatable {
   factory DesignationExpenseBreakdown.fromJson(Map<String, dynamic> json) {
     return DesignationExpenseBreakdown(
       designation:
-          (json['designation'] ?? AppDesignations.other).toString(),
+          (json['designation'] ?? AppDesignations.crew).toString(),
       stats: ExpenseAggregateStats.fromJson(json),
     );
   }
